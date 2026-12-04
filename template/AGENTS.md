@@ -105,7 +105,8 @@ Every node is rebuilt from the current `model.py`. So once nodes exist:
 The workbench normally runs at `http://127.0.0.1:8765` (the user may choose
 another port). Check with `curl -s http://127.0.0.1:8765/api/state`. If it is not
 running, ask the user to start it (`.venv/bin/python -m dtp serve`) or start it
-in the background yourself.
+in the background yourself. Starting it opens a browser tab; add `--no-browser`
+when you restart it and the user already has the workbench open.
 
 1. **Know where you are.** `python -m dtp tree` prints the whole tree.
    `GET /api/context` says which node (or draft) the user is looking at and what

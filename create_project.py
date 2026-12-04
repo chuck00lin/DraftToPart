@@ -85,9 +85,8 @@ def main():
         print('  uv venv --python 3.11')
         print('  uv pip install -r requirements.txt')
         print('  npm ci')
-    print(f'  {python} -m dtp serve          # then open http://127.0.0.1:8765')
+    print(f'  {python} -m dtp serve          # opens the guide in your browser the first time')
     print('  claude   (or codex)            # in a second terminal, in the same folder')
-    print('Read the guide at http://127.0.0.1:8765/guide/ once the workbench is running.')
 
 
 if __name__ == '__main__':

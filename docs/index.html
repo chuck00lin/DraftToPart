@@ -70,6 +70,13 @@ svg.diagram { width: 100%; height: auto; display: block; background: var(--panel
 .diagram text { font: 13px var(--sans); fill: var(--ink); }
 .diagram .small { font-size: 11.5px; fill: var(--ink-2); }
 .diagram .mono { font: 11.5px var(--mono); fill: var(--ink-2); }
+.local { display: grid; grid-template-columns: 1fr auto; gap: 8px 24px; align-items: center; margin: 28px 0 0; padding: 16px 20px; border-radius: 10px; background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--ok); }
+.local[hidden], .tobench[hidden] { display: none; }
+.local p { margin: 0; }
+.local .go, .tobench { background: var(--ink); color: var(--paper); text-decoration: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 15px; white-space: nowrap; }
+.tobench { padding: 5px 12px; font-size: 13px; flex: none; }
+.local .go { grid-row: 1 / span 2; grid-column: 2; }
+@media (max-width: 760px) { .local { grid-template-columns: 1fr; } .local .go { grid-row: auto; grid-column: auto; justify-self: start; } }
 footer { padding: 40px 0 60px; color: var(--ink-2); font-size: 14px; border-top: 1px solid var(--rule); }
 @media (max-width: 760px) {
   .grid2, .cookbook { grid-template-columns: 1fr; }
@@ -89,10 +96,16 @@ footer { padding: 40px 0 60px; color: var(--ink-2); font-size: 14px; border-top:
     <a href="#checks"><span lang="en">Checks</span><span lang="zh-Hant">檢查</span></a>
     <a href="#reference"><span lang="en">Reference</span><span lang="zh-Hant">參考</span></a>
   </nav>
+  <a class="tobench" id="toBench" href="/" hidden><span lang="en">Open the workbench</span><span lang="zh-Hant">打開工作台</span></a>
   <div class="lang" role="group" aria-label="Language"><button data-set="en">EN</button><button data-set="zh">中文</button></div>
 </div></header>
 
 <main class="wrap">
+<div class="local" id="local" hidden>
+  <p><strong><span lang="en">Your workbench for “<span class="pname"></span>” is running.</span><span lang="zh-Hant">「<span class="pname"></span>」的工作台已經啟動。</span></strong></p>
+  <p><span lang="en">Next: open a second terminal in the project folder, start <code>claude</code> or <code>codex</code>, and tell it what you want to make. Read on to see how the design tree works.</span><span lang="zh-Hant">下一步：在專案資料夾開第二個終端機，啟動 <code>claude</code> 或 <code>codex</code>，告訴它你要做什麼。往下讀可以了解設計樹怎麼運作。</span></p>
+  <a class="go" href="/"><span lang="en">Open the workbench →</span><span lang="zh-Hant">打開工作台 →</span></a>
+</div>
 <div class="hero">
   <h1><span lang="en">Describe a part. Your agent builds it. The design tree remembers why.</span><span lang="zh-Hant">說出你要的零件，agent 幫你建模，設計樹記住每一步為什麼。</span></h1>
   <p class="lede"><span lang="en">DraftToPart is a local workbench for designing 3D-printable parts with a coding agent (Claude Code or Codex). You talk; the agent writes a parametric CAD model in Python; you check it in 3D in your browser. Every change you agree on becomes a node in a design tree, so you can always go back, branch, compare and print any version.</span><span lang="zh-Hant">DraftToPart 是在你自己電腦上跑的設計工作台，讓你和程式 agent（Claude Code 或 Codex）一起設計 3D 列印零件。你用說的，agent 用 Python 寫參數化 CAD 模型，你在瀏覽器裡看 3D 檢查。每個你同意的變更都會成為設計樹上的一個節點，隨時可以回到任何一版、從那裡開分支、比較、列印。</span></p>
@@ -111,9 +124,9 @@ footer { padding: 40px 0 60px; color: var(--ink-2); font-size: 14px; border-top:
     <li><div><p><span lang="en">Get DraftToPart and create a project folder for your part. It is a fresh, independent folder with its own git history.</span><span lang="zh-Hant">下載 DraftToPart，為你的零件建一個專案資料夾。它是全新、獨立的資料夾，有自己的 git 歷史。</span></p>
 <pre><code>git clone https://github.com/chuck00lin/DraftToPart
 python3 DraftToPart/create_project.py ~/parts/phone-stand --setup</code></pre></div></li>
-    <li><div><p><span lang="en">Start the workbench and open it in your browser.</span><span lang="zh-Hant">啟動工作台，用瀏覽器打開。</span></p>
+    <li><div><p><span lang="en">Start the workbench. The first time, your browser opens this guide; after that it opens the workbench.</span><span lang="zh-Hant">啟動工作台。第一次會自動在瀏覽器打開這份教學，之後會直接打開工作台。</span></p>
 <pre><code>cd ~/parts/phone-stand
-.venv/bin/python -m dtp serve        # http://127.0.0.1:8765</code></pre></div></li>
+.venv/bin/python -m dtp serve        # opens http://127.0.0.1:8765 in your browser</code></pre></div></li>
     <li><div><p><span lang="en">In a second terminal, in the same folder, start your agent. It reads <code>AGENTS.md</code> and knows how to work here.</span><span lang="zh-Hant">在第二個終端機、同一個資料夾裡啟動 agent。它會讀 <code>AGENTS.md</code>，知道在這裡怎麼工作。</span></p>
 <pre><code>claude
 # or
@@ -262,6 +275,13 @@ codex -c sandbox_workspace_write.network_access=true</code></pre></div></li>
   }
   document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => set(b.dataset.set)));
   set(lang);
+  // Served by a running workbench: show where to go next. Elsewhere (GitHub, a file) this request fails and nothing changes.
+  fetch('/api/state').then((r) => (r.ok ? r.json() : null)).then((state) => {
+    if (!state || !state.project) return;
+    document.querySelectorAll('.pname').forEach((n) => { n.textContent = state.project; });
+    document.getElementById('local').hidden = false;
+    document.getElementById('toBench').hidden = false;
+  }).catch(() => {});
 })();
 </script>
 </body>

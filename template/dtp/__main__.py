@@ -1,6 +1,6 @@
 """Command line for the workbench. Run from the project folder:
 
-  python -m dtp serve [--port 8765]          start the browser workbench
+  python -m dtp serve [--port 8765] [--no-browser]   start the workbench (first start opens the guide)
   python -m dtp tree                         print the design tree
   python -m dtp check [design]               build, run checks, print a summary (exit 1 on failure)
   python -m dtp view [design]                render iso/front/right/top PNGs to out/views/ to look at
@@ -50,6 +50,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     serve = sub.add_parser('serve')
     serve.add_argument('--port', type=int, default=8765)
+    serve.add_argument('--no-browser', action='store_true', help='do not open a browser tab')
     sub.add_parser('tree')
     for name in ('check', 'contract', 'export', 'view'):
         command = sub.add_parser(name)
@@ -85,7 +86,7 @@ def main(argv=None):
 
     if args.command == 'serve':
         from .server import serve as run
-        run(args.port)
+        run(args.port, open_browser=not args.no_browser)
         return 0
 
     project = loader.PROJECT

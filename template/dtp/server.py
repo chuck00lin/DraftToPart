@@ -4,8 +4,10 @@ The browser and coding agents use the same HTTP API (see AGENTS.md).
 """
 import json
 import mimetypes
-from dataclasses import asdict
+import threading
 import traceback
+import webbrowser
+from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -220,10 +222,23 @@ class Handler(BaseHTTPRequestHandler):
             self.fail(error)
 
 
-def serve(port=8765, host='127.0.0.1'):
+def serve(port=8765, host='127.0.0.1', open_browser=True):
     server = ThreadingHTTPServer((host, port), Handler)
     server.daemon_threads = True
-    print(f'DraftToPart workbench: http://{host}:{port}  (project: {project().root})', flush=True)
+    base = f'http://{host}:{port}'
+    print(f'DraftToPart workbench: {base}  (project: {project().root})', flush=True)
+    if open_browser:
+        # The first start in a project opens the guide; later starts open the workbench.
+        marker = project().out / '.guide-shown'
+        first = not marker.exists()
+        url = base + ('/guide/' if first else '/')
+        try:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch()
+        except OSError:
+            pass
+        print(f'Opening {"the guide" if first else "the workbench"} in your browser: {url}', flush=True)
+        threading.Timer(0.3, webbrowser.open, [url]).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

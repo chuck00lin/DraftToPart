@@ -3,12 +3,12 @@
 A parametric CAD project you design together with a coding agent.
 
 ```sh
-.venv/bin/python -m dtp serve      # workbench at http://127.0.0.1:8765
+.venv/bin/python -m dtp serve      # opens http://127.0.0.1:8765 in your browser
 claude                             # or: codex -c sandbox_workspace_write.network_access=true
 ```
 
-Then tell your agent what you want to make. The guide is at
-http://127.0.0.1:8765/guide/ while the workbench runs.
+Then tell your agent what you want to make. The first start opens the guide;
+it stays at http://127.0.0.1:8765/guide/ while the workbench runs.
 
 - `model.py` is the design code (starts as an example box).
 - `tree/` is the design tree: every agreed design change is a node, and tags

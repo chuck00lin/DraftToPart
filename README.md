@@ -40,7 +40,7 @@ You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.11),
 git clone https://github.com/chuck00lin/DraftToPart
 python3 DraftToPart/create_project.py ~/parts/phone-stand --setup
 cd ~/parts/phone-stand
-.venv/bin/python -m dtp serve           # open http://127.0.0.1:8765
+.venv/bin/python -m dtp serve           # opens the guide in your browser
 ```
 
 In a second terminal, in the same folder:
@@ -53,9 +53,10 @@ Then tell it what to make, for example *"Design a desk stand for my phone. It is
 78 mm wide and 9.5 mm thick with its case. Leave a gap for the charging cable and
 make it print without supports."*
 
-Each project is an independent folder with its own git history. The
-illustrated guide (design flow and a prompt cookbook, in English and 繁體中文)
-is served by every workbench at `/guide/` and lives in [`docs/`](docs/index.html).
+Each project is an independent folder with its own git history. The first time
+you start a project's workbench, your browser opens the illustrated guide (the
+design flow and a prompt cookbook, in English and 繁體中文); after that it opens
+the workbench, and the guide stays at `/guide/`. Its source is in [`docs/`](docs/index.html).
 
 ## What is in a project
 
