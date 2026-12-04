@@ -1,6 +1,12 @@
-"""Named designs, candidates (previews) and the browser/agent shared context.
+"""Design references, previews (drafts) and the browser/agent shared context.
 
-- designs/<name>.json   saved parameter sets, committed to git
+A design reference is one of:
+  default          the defaults in model.py (before any node exists)
+  node:<id>        a node of the design tree (its defaults + every ancestor's change)
+  tag:<name>       the node a tag is pinned to
+  candidate:<id>   a preview: a draft on top of a node, not saved yet
+A bare name is looked up as a node first, then as a tag.
+
 - out/candidates/<id>.json   every preview, with its diff and checks
 - out/proposal.json     the latest preview; the browser shows it automatically
 - out/context.json      what the user is looking at / has selected in the browser
@@ -13,9 +19,9 @@ from dataclasses import asdict
 from . import contract as contract_mod
 from . import geometry
 from . import loader
+from . import tree
 
 DEFAULT = 'default'
-NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,59}')
 
 
 def _now():
@@ -29,35 +35,32 @@ def _write(path, data):
     temporary.replace(path)
 
 
-def list_designs(project, model):
-    result = [dict(name=DEFAULT, label='Default values in model.py', note='', saved=False)]
-    for path in sorted(project.designs.glob('*.json')):
-        try:
-            data = json.loads(path.read_text())
-        except ValueError:
-            result.append(dict(name=path.stem, label=path.stem, note='unreadable JSON', saved=True, broken=True))
-            continue
-        result.append(dict(name=path.stem, label=data.get('label') or path.stem, note=data.get('note', ''), saved=True))
-    return result
-
-
 def resolve(project, model, ref):
-    """ref is a design name or 'candidate:<id>'. Returns (params, meta)."""
+    """Returns (params, meta). meta['node'] is the tree node the design sits on (None for the defaults)."""
     ref = ref or DEFAULT
     if ref.startswith('candidate:'):
         data = load_candidate(project, ref.split(':', 1)[1])
         params, notes = contract_mod.coerce(model, data['params'], fill_missing=True, drop_unknown=True)
-        return params, dict(name=ref, label=f'Candidate {data["id"][:8]}', note=data.get('note', ''), candidate=data, notes=notes)
+        return params, dict(name=ref, kind='candidate', label=f'Draft on {data.get("base_node") or "the defaults"}',
+                            note=data.get('note', ''), node=data.get('base_node'), candidate=data, notes=notes)
     if ref == DEFAULT:
-        return model.Params(), dict(name=DEFAULT, label='Default values in model.py', note='', notes=[])
-    if not NAME.fullmatch(ref):
-        raise ValueError(f'invalid design name: {ref}')
-    path = project.designs / f'{ref}.json'
-    if not path.exists():
-        raise ValueError(f'no saved design named "{ref}"')
-    data = json.loads(path.read_text())
-    params, notes = contract_mod.coerce(model, data.get('params', {}), fill_missing=True, drop_unknown=True)
-    return params, dict(name=ref, label=data.get('label') or ref, note=data.get('note', ''), notes=notes)
+        return model.Params(), dict(name=DEFAULT, kind='default', label='Defaults in model.py', note='', node=None, notes=[])
+    kind, _, name = ref.partition(':') if ':' in ref else ('', '', ref)
+    library = tree.catalog(project)
+    if kind in ('', 'node') and name in library:
+        params, notes = tree.compose(model, name, library)
+        record = library[name]
+        return params, dict(name=f'node:{name}', kind='node', label=record.get('label', name), note=record.get('note', ''),
+                            node=name, notes=notes)
+    saved = tree.tags(project)
+    if kind in ('', 'tag') and name in saved:
+        node = saved[name].get('node')
+        if node not in library:
+            raise ValueError(f'tag {name} points to node {node}, which does not exist')
+        params, notes = tree.compose(model, node, library)
+        return params, dict(name=f'tag:{name}', kind='tag', tag=name, label=saved[name].get('label', name),
+                            note=saved[name].get('note', ''), node=node, notes=notes)
+    raise ValueError(f'no design {ref!r}: use default, node:<id>, tag:<name> or candidate:<id>')
 
 
 def design_payload(project, model, ref):
@@ -113,8 +116,10 @@ def preview(project, model, request):
                                       volume_before=a['volume'], volume_after=b['volume'],
                                       size_before=[a['bbox'][i + 3] - a['bbox'][i] for i in range(3)],
                                       size_after=[b['bbox'][i + 3] - b['bbox'][i] for i in range(3)]))
+    origin_meta = base_meta if origin_ref == base_ref else resolve(project, model, origin_ref)[1]
     candidate = dict(id=after.revision, created=_now(), source=request.get('source', 'agent'),
-                     note=str(request.get('note', ''))[:500], base=base_ref, base_revision=before.revision,
+                     note=str(request.get('note', ''))[:500], base=base_ref, base_node=origin_meta.get('node'),
+                     base_revision=before.revision,
                      model_fingerprint=model.fingerprint, changes=contract_mod.clean(changes),
                      params=contract_mod.clean(asdict(params)), diff=diff, geometry_diff=geometry_diff,
                      checks=after.checks, passed=after.passed,
@@ -140,29 +145,6 @@ def dismiss_proposal(project):
     (project.out / 'proposal.json').unlink(missing_ok=True)
 
 
-def save(project, model, request):
-    """Save a previewed candidate under a new name. Saves never overwrite."""
-    name = request.get('name', '')
-    if not NAME.fullmatch(name) or name == DEFAULT:
-        raise ValueError('name must be 1-60 letters, digits, - or _, and not "default"')
-    candidate = load_candidate(project, request.get('candidate', ''))
-    if candidate['model_fingerprint'] != model.fingerprint:
-        raise ValueError('model.py changed after this preview; preview again before saving')
-    params, _ = contract_mod.coerce(model, candidate['params'])
-    path = project.designs / f'{name}.json'
-    project.designs.mkdir(exist_ok=True)
-    record = dict(label=str(request.get('label') or name)[:120], note=str(request.get('note') or candidate.get('note') or '')[:1000],
-                  params=contract_mod.clean(asdict(params)), saved=_now(), based_on=candidate['base'],
-                  checks_passed=candidate['passed'])
-    try:
-        with path.open('x') as stream:
-            json.dump(record, stream, indent=2, ensure_ascii=False)
-            stream.write('\n')
-    except FileExistsError:
-        raise ValueError(f'a design named "{name}" already exists; choose another name')
-    return dict(name=name, path=str(path.relative_to(project.root)))
-
-
 def write_context(project, model, request):
     """The browser reports what the user is looking at; agents read it back."""
     ref = request.get('design') or DEFAULT
@@ -174,9 +156,15 @@ def write_context(project, model, request):
         raise ValueError('unknown selected node')
     picked = [item for item in request.get('picked', []) if isinstance(item, str)][:2]
     camera = request.get('camera') if isinstance(request.get('camera'), dict) else None
+    node = None
+    if meta.get('node'):
+        record = tree.catalog(project).get(meta['node'], {})
+        node = {key: record.get(key) for key in ('id', 'label', 'parent', 'params', 'status', 'request', 'note')}
     context = dict(updated=_now(), design=ref, label=meta['label'], revision=evaluation.revision,
-                   selected=nodes.get(selected), picked=picked, camera=camera,
-                   viewing_candidate=ref.startswith('candidate:'))
+                   node=node, viewing_draft=ref.startswith('candidate:'),
+                   meaning=('a draft (preview) on top of node ' + str(meta.get('node')) if ref.startswith('candidate:')
+                            else f'node {meta["node"]} of the design tree' if meta.get('node') else 'the defaults in model.py'),
+                   selected=nodes.get(selected), picked=picked, camera=camera)
     last = project.out / 'last_measurement.json'
     if last.exists():
         measurement = json.loads(last.read_text())

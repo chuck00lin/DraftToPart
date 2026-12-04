@@ -38,7 +38,7 @@ def api(project):
 
 def test_state_design_and_scene(api):
     state = api('/api/state')
-    assert state['model']['ok'] and [d['name'] for d in state['designs']] == ['default']
+    assert state['model']['ok'] and state['tree']
     design = api('/api/design?design=default')
     assert design['passed'] and set(design['metrics']) == {'box', 'lid'}
     ids = {n['id'] for n in design['contract']['nodes']}
@@ -49,23 +49,29 @@ def test_state_design_and_scene(api):
     assert b'DraftToPart' in api('/guide/')
 
 
-def test_preview_save_and_proposal(api):
+def test_preview_and_save_as_nodes(api):
     candidate = api('/api/preview', dict(base='default', changes=dict(inner_height=40), note='taller'))
-    assert candidate['passed'] and candidate['base'] == 'default'
+    assert candidate['passed'] and candidate['base'] == 'default' and candidate['base_node'] is None
     assert {d['id'] for d in candidate['diff']} == {'p.inner_height', 'd.outer_height', 'd.lid_z'}
     assert {g['part']: g['change'] for g in candidate['geometry_diff']} == {'box': 'resized', 'lid': 'moved'}
     assert api('/api/state')['proposal']['id'] == candidate['id']
-    # a second edit on top of the preview still compares with the saved design
-    second = api('/api/preview', dict(base='candidate:' + candidate['id'], changes=dict(wall=2.4)))
-    assert second['base'] == 'default' and second['changes'] == dict(inner_height=40.0, wall=2.4)
-    saved = api('/api/save', dict(candidate=second['id'], name='tall', label='Tall box'))
-    assert saved['path'] == 'designs/tall.json'
-    api('/api/save', dict(candidate=second['id'], name='tall'), expect=400)
-    api('/api/save', dict(candidate=second['id'], name='default'), expect=400)
-    assert 'tall' in [d['name'] for d in api('/api/state')['designs']]
-    assert api('/api/design?design=tall')['params']['wall'] == 2.4
+    root = api('/api/tree/node', dict(mode='branch', parent=None, name='first', label='First box'))
+    assert root['params'] == {} and root['parent'] is None
+    # a second edit on top of a preview still compares with the node it started from
+    on_node = api('/api/preview', dict(base='node:first', changes=dict(inner_height=40)))
+    second = api('/api/preview', dict(base='candidate:' + on_node['id'], changes=dict(wall=2.4)))
+    assert second['base'] == 'node:first' and second['base_node'] == 'first' and second['changes'] == dict(inner_height=40.0, wall=2.4)
+    saved = api('/api/tree/node', dict(mode='branch', candidate=second['id'], name='tall', label='Tall box', request='make it taller'))
+    assert saved['parent'] == 'first' and saved['params'] == dict(inner_height=40.0, wall=2.4)
+    api('/api/tree/node', dict(mode='branch', candidate=second['id'], name='tall'), expect=400)   # ids are never reused
+    api('/api/tree/node', dict(mode='branch', parent='first', name='same'), expect=400)        # no change, no node
+    assert api('/api/design?design=node:tall')['params']['wall'] == 2.4
+    assert api('/api/design?design=tall')['label'] == 'Tall box'
+    assert api('/api/state')['proposal'] is None  # saving the preview clears it
     api('/api/proposal/dismiss', {})
     assert api('/api/state')['proposal'] is None
+
+
 
 
 def test_preview_rejects_bad_input_and_reports_failed_checks(api):

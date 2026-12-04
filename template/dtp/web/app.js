@@ -1,20 +1,23 @@
 // DraftToPart workbench. The 3D view and every number come from the server, which runs model.py.
+// The design tree (left) is the history of the design; the 3D view shows one node of it, or a draft on a node.
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const TREE = 220;
+  const PARTS_TREE = 190;   // the viewer's own part list, a small overlay inside the 3D view
   const POLL_MS = 1500;
+  const STATUSES = ['adopted', 'draft', 'superseded', 'rejected'];
   const S = {
-    viewing: 'default',      // design name or "candidate:<id>"
+    viewing: null,           // "default", "node:<id>", "tag:<name>" or "candidate:<id>"
     data: null,              // /api/design payload for what is shown
     scene: null,
+    tree: null, treeKey: null, treeView: null, knownNodes: null,
     selected: null,
     picked: [],
     fingerprint: null,
-    designsKey: '',
     lastProposal: undefined,
     viewer: null, display: null, rendered: false, distanceShown: false,
     loading: false,
+    dialog: null,            // what the node dialog will do
   };
 
   // ------------------------------------------------------------------ helpers
@@ -50,30 +53,32 @@
   let toastTimer;
   function toast(text) {
     const box = $('toast'); box.textContent = text; box.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, 4200);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.hidden = true; }, 4800);
   }
   const nodes = () => S.data ? S.data.contract.nodes : [];
   const node = (id) => nodes().find((n) => n.id === id);
-  const isCandidate = () => S.viewing.startsWith('candidate:');
+  const isDraft = () => Boolean(S.viewing && S.viewing.startsWith('candidate:'));
+  const currentNode = () => (S.data && !isDraft() ? S.data.node : null) || null;
+  const treeNode = (id) => (S.treeView && S.treeView.nodes[id]) || null;
 
   // ------------------------------------------------------------------ 3D view
   function dark() { return matchMedia('(prefers-color-scheme: dark)').matches; }
   function viewSize() {
     const host = $('viewport');
-    return { width: Math.max(320, host.clientWidth - TREE), height: Math.max(240, host.clientHeight - 48) };
+    return { width: Math.max(320, host.clientWidth), height: Math.max(240, host.clientHeight - 48) };
   }
   function ensureViewer() {
     if (S.viewer) return;
     if (!window.CadViewer) throw new Error('The 3D viewer did not load. Run "npm ci" in the project folder, then reload.');
     const { width, height } = viewSize();
-    const options = { cadWidth: width, height, treeWidth: TREE, theme: dark() ? 'dark' : 'light', pinning: false, glass: false,
+    const options = { cadWidth: width, height, treeWidth: PARTS_TREE, theme: dark() ? 'dark' : 'light', pinning: false, glass: true,
       tools: true, measureTools: false, selectTool: true, explodeTool: false, zebraTool: false };
     S.display = new CadViewer.Display($('cad'), options);
     S.viewer = new CadViewer.Viewer(S.display, options, onViewerChange);
     new ResizeObserver(() => {
       if (!S.rendered) return;
       const next = viewSize();
-      S.viewer.resizeCadView(next.width, TREE, next.height);
+      S.viewer.resizeCadView(next.width, PARTS_TREE, next.height, true);
     }).observe($('viewport'));
   }
   function renderScene(scene, keepCamera) {
@@ -111,9 +116,11 @@
     S.loading = true;
     try {
       if (!S.rendered) $('viewportMessage').textContent = 'Building the model…';
+      else setPill('rebuilding…', '');
       const data = await api('/api/design?design=' + encodeURIComponent(ref));
       const scene = await api('/api/scene?design=' + encodeURIComponent(ref));
       S.viewing = ref; S.data = data; S.scene = scene;
+      if (!isDraft()) localStorage.setItem('dtp-viewing:' + location.port, ref);
       if (S.selected && !node(S.selected)) S.selected = null;
       renderScene(scene, keepCamera);
       renderAll();
@@ -125,6 +132,16 @@
     } finally {
       S.loading = false;
     }
+  }
+
+  function startingRef() {
+    const remembered = localStorage.getItem('dtp-viewing:' + location.port);
+    const view = S.treeView;
+    if (remembered && view) {
+      const [kind, name] = remembered.split(':');
+      if (remembered === 'default' || (kind === 'node' && view.nodes[name]) || (kind === 'tag' && view.tags[name])) return remembered;
+    }
+    return view && view.latest ? 'node:' + view.latest : 'default';
   }
 
   async function poll() {
@@ -139,18 +156,25 @@
       S.fingerprint = state.fingerprint;
       return;
     }
-    const designsKey = JSON.stringify(state.designs);
-    if (designsKey !== S.designsKey) { S.designsKey = designsKey; renderDesignSelect(state.designs); }
     const changedModel = S.fingerprint !== null && S.fingerprint !== state.fingerprint;
     const firstLoad = S.data === null;
     S.fingerprint = state.fingerprint;
-    if (firstLoad || changedModel) {
+    let newNode = null;
+    if (state.tree !== S.treeKey || changedModel) { S.treeKey = state.tree; newNode = await refreshTree(); }
+    if (firstLoad) {
+      try { await load(startingRef(), { keepCamera: false }); } catch (_) { try { await load('default', { keepCamera: false }); } catch (__) { /* shown */ } }
+    } else if (newNode && !(isDraft() && S.data.candidate.source === 'browser')) {
+      await load('node:' + newNode.id).catch(() => {});
+      toast(`New node in the design tree: ${newNode.label}`);
+    } else if (changedModel) {
       try {
-        await load(S.viewing, { keepCamera: !firstLoad, quiet: changedModel });
-        if (changedModel) toast('model.py changed. The design was rebuilt.');
+        await load(S.viewing, { quiet: true });
+        toast('model.py changed. The design was rebuilt.');
       } catch (error) {
-        if (isCandidate() && S.data) { try { await load(S.data.candidate ? S.data.candidate.base : 'default', { quiet: true }); } catch (_) { /* shown below */ } }
+        await load(currentNodeRef() || 'default', { quiet: true }).catch(() => {});
       }
+    } else if (S.viewing && !refExists(S.viewing)) {
+      await load(startingRef()).catch(() => {});
     }
     const proposal = state.proposal;
     if (S.lastProposal === undefined) { S.lastProposal = proposal ? proposal.id : null; return; }
@@ -166,23 +190,65 @@
     }
     if (!proposal) S.lastProposal = null;
   }
+  function refExists(ref) {
+    const view = S.treeView;
+    if (!view || ref === 'default' || ref.startsWith('candidate:')) return true;
+    const [kind, name] = ref.split(':');
+    return kind === 'node' ? Boolean(view.nodes[name]) : kind === 'tag' ? Boolean(view.tags[name]) : true;
+  }
+  function currentNodeRef() { const n = S.data && S.data.node; return n ? 'node:' + n : null; }
+
+  // ------------------------------------------------------------------ design tree
+  async function refreshTree() {
+    let view;
+    try { view = await api('/api/tree'); } catch (error) { return null; }
+    const fresh = S.knownNodes ? Object.values(view.nodes).filter((n) => !S.knownNodes.has(n.id) && n.source !== 'browser') : [];
+    S.knownNodes = new Set(Object.keys(view.nodes));
+    S.treeView = view;
+    if (!S.tree) S.tree = DesignTree($('designTree'), { onNode: (nid) => load('node:' + nid).catch(() => {}) });
+    renderTree();
+    if (S.data) { renderTagSelect(); renderNodeCard(); }
+    return fresh.sort((a, b) => (a.created || '').localeCompare(b.created || '')).pop() || null;
+  }
+  function renderTree() {
+    if (!S.tree || !S.treeView) return;
+    const draftOn = isDraft() ? (S.data.node || null) : undefined;
+    S.tree.update(S.treeView, { current: currentNode(), draftOn });
+  }
 
   // ------------------------------------------------------------------ rendering
   function setPill(text, kind) { const pill = $('statusPill'); pill.textContent = text; pill.className = 'pill ' + (kind || ''); }
 
-  function renderDesignSelect(designs) {
-    const select = $('designSelect');
-    select.replaceChildren(...designs.map((d) => el('option', { value: d.name }, d.name === 'default' ? 'default · values in model.py' : `${d.name} · ${d.label}`)));
-    if (isCandidate()) select.prepend(el('option', { value: S.viewing }, 'unsaved preview'));
-    select.value = S.viewing;
+  function tagState(tag) {
+    if (tag.error) return '✗ ' + tag.error;
+    if (tag.stale) return '! check again';
+    return tag.verified && tag.verified.passed ? '✓ checks pass' : '✗ checks fail';
+  }
+  function renderTagSelect() {
+    const select = $('tagSelect');
+    const view = S.treeView || { tags: {}, nodes: {} };
+    const options = [];
+    const viewingTag = S.viewing && S.viewing.startsWith('tag:');
+    if (!viewingTag) {
+      const label = isDraft() ? 'unsaved change (draft)' : S.viewing === 'default' ? 'model.py defaults (no node yet)'
+        : `node · ${S.data ? S.data.label : ''}`;
+      options.push(el('option', { value: S.viewing || '' }, label));
+    }
+    for (const tag of Object.values(view.tags)) options.push(el('option', { value: 'tag:' + tag.name }, `${tag.label} · ${tagState(tag)}`));
+    select.replaceChildren(...options);
+    select.value = S.viewing || '';
+    select.disabled = !Object.keys(view.tags).length;
+    select.title = Object.keys(view.tags).length ? 'Switch to a tagged design' : 'No tags yet. Tag a node to find it here.';
   }
 
   function renderAll() {
     const data = S.data;
-    renderDesignSelect(JSON.parse(S.designsKey || '[]'));
-    if (isCandidate()) setPill('preview · not saved', 'cand');
+    renderTagSelect();
+    if (isDraft()) setPill('draft · not saved', 'cand');
     else setPill(data.passed ? 'checks pass' : 'checks fail', data.passed ? 'ok' : 'bad');
     renderBanners(null);
+    renderNodeCard();
+    renderTree();
     renderParams(); renderChecks(); renderDerived(); renderRequirements(); renderParts(); renderSelected();
     $('exportResult').textContent = '';
   }
@@ -201,48 +267,91 @@
     if (!localStorage.getItem('dtp-welcome-done')) {
       host.append(el('div', { class: 'banner' },
         el('h3', {}, 'Start designing'),
-        el('p', {}, 'Open a terminal in this project folder, start Claude Code or Codex, and describe what you want to make. Your agent edits model.py; this page rebuilds by itself.'),
+        el('p', {}, 'Open a terminal in this project folder, start Claude Code or Codex, and describe what you want to make. Your agent edits model.py and this page rebuilds by itself. Each change you agree on becomes a node in the design tree on the left.'),
         el('div', { class: 'actions' }, el('a', { href: '/guide/', target: '_blank' }, 'Read the guide'),
           el('button', { class: 'ghost', onclick: () => { localStorage.setItem('dtp-welcome-done', '1'); renderBanners(null); } }, 'Got it'))));
     }
     if (S.data.notes && S.data.notes.length) host.append(el('div', { class: 'banner' }, ...S.data.notes.map((note) => el('p', {}, note))));
-    if (!isCandidate()) return;
+  }
+
+  // The card at the top of the right column: what the 3D view shows, and what you can do with it.
+  function renderNodeCard() {
+    const host = $('nodeCard'); host.replaceChildren();
+    if (!S.data) return;
+    if (isDraft()) { host.append(draftCard()); return; }
+    const nid = S.data.node;
+    const n = nid && treeNode(nid);
+    if (!n) {
+      const empty = !S.treeView || !Object.keys(S.treeView.nodes).length;
+      host.append(el('div', { class: 'banner' },
+        el('h3', {}, 'The defaults in model.py'),
+        el('p', {}, empty ? 'Nothing is in the design tree yet. When this design is the starting point you want, save it as the first node.'
+          : 'This is model.py without any node applied. Click a node in the design tree to see a saved design.'),
+        el('div', { class: 'actions' }, el('button', { onclick: () => openNodeDialog({ mode: 'branch', parent: null }) }, empty ? 'Save as the first node…' : 'Save as a new root…'))));
+      return;
+    }
+    const tagsHere = n.tags.map((t) => S.treeView.tags[t]).filter(Boolean);
+    const status = el('select', { 'aria-label': 'Status', onchange: async (e) => {
+      try { await api('/api/tree/node/update', { node: nid, status: e.target.value }); await refreshTree(); } catch (error) { toast(error.message); }
+    } }, ...STATUSES.map((s) => el('option', { value: s }, s)));
+    status.value = n.status;
+    const parent = n.parent && treeNode(n.parent);
+    host.append(el('div', { class: 'banner node-card' },
+      el('div', { class: 'kind' }, S.viewing.startsWith('tag:') ? `Tag ${S.viewing.slice(4)} → node ${nid}` : `Node ${nid}`),
+      el('h3', {}, n.label),
+      el('div', { class: 'node-meta' }, status, el('span', { class: 'hint' }, parent ? `on “${parent.label}”` : 'root', ` · ${(n.created || '').slice(0, 10)} · code ${n.code || '?'}`)),
+      n.request ? el('blockquote', {}, n.request) : null,
+      n.note ? el('p', {}, n.note) : null,
+      n.changes.length ? el('table', { class: 'changes' }, ...n.changes.map((c) => el('tr', { onclick: () => node('p.' + c.name) && select('p.' + c.name) },
+        el('td', {}, c.label), el('td', {}, `${fmt(c.before)} → ${fmt(c.after)}`)))) : el('p', { class: 'hint' }, n.parent ? 'No parameter change.' : 'Root: the model.py defaults.'),
+      n.problems.length ? el('ul', { class: 'problems' }, ...n.problems.map((p) => el('li', {}, p))) : null,
+      el('div', { class: 'tag-row' },
+        ...tagsHere.map((t) => el('span', { class: 'tchip' + (t.stale ? ' stale' : ''), title: tagState(t) }, t.name,
+          el('button', { class: 'x', title: `Remove tag ${t.name} (the node stays)`, onclick: () => deleteTag(t.name) }, '×'))),
+        el('button', { class: 'ghost small-btn', onclick: () => openTagDialog(nid) }, '+ Tag')),
+      ...tagsHere.filter((t) => t.stale || !(t.verified && t.verified.passed)).map((t) => el('div', { class: 'actions' },
+        el('span', { class: 'hint' }, `Tag ${t.name}: ${tagState(t)}`),
+        el('button', { class: 'ghost small-btn', onclick: () => verifyTag(t.name) }, 'Run checks again'))),
+      el('p', { class: 'hint' }, 'Edit a parameter below to start a draft on this node.')));
+  }
+
+  function draftCard() {
     const candidate = S.data.candidate;
+    const base = S.data.node;
+    const baseNode = base && treeNode(base);
     const inputs = candidate.diff.filter((d) => d.id.startsWith('p.'));
     const derived = candidate.diff.filter((d) => d.id.startsWith('d.'));
-    const failed = candidate.checks.filter((c) => !c.passed);
-    host.append(el('div', { class: 'banner candidate' },
-      el('h3', {}, candidate.source === 'browser' ? 'Previewing your edit' : 'Your agent proposed this change'),
+    const failed = candidate.checks.filter((c) => !c.passed && c.severity === 'error');
+    const descendants = baseNode ? countDescendants(base) : 0;
+    return el('div', { class: 'banner candidate' },
+      el('h3', {}, candidate.source === 'browser' ? 'Your unsaved change' : 'Your agent proposed this change'),
       candidate.note ? el('p', {}, candidate.note) : null,
-      el('p', { class: 'small' }, `Compared with "${candidate.base}". Nothing is saved yet.`),
+      el('p', { class: 'small' }, baseNode ? `A draft on “${baseNode.label}”. Nothing is saved yet.` : 'A draft on the model.py defaults. Nothing is saved yet.'),
       el('table', {}, ...inputs.map((d) => el('tr', {}, el('td', {}, d.label), el('td', {}, `${fmt(d.before)} → ${fmt(d.after)}`)))),
       derived.length ? el('details', {}, el('summary', { class: 'small' }, `${derived.length} calculated dimension(s) change`),
         el('table', {}, ...derived.map((d) => el('tr', {}, el('td', {}, d.label), el('td', {}, `${fmt(d.before)} → ${fmt(d.after)}`))))) : null,
       candidate.geometry_diff.length ? el('p', { class: 'small' }, 'Parts: ' + candidate.geometry_diff.map((g) => `${g.part} ${g.change}`).join(', ')) : null,
       el('p', { class: 'small' }, failed.length ? `✗ ${failed.length} check(s) fail: ${failed.map((c) => c.label).join('; ')}` : '✓ All checks pass (see what they cover below).'),
       el('div', { class: 'actions' },
-        el('button', { onclick: openSave }, 'Save as…'),
-        el('button', { class: 'ghost', onclick: () => backToBase(false) }, `Back to ${candidate.base}`),
-        el('button', { class: 'ghost', onclick: () => backToBase(true) }, 'Discard'))));
+        el('button', { onclick: () => openNodeDialog({ mode: 'branch', parent: base || null, candidate: candidate.id }) }, baseNode ? 'Save as a new node' : 'Save as the first node'),
+        baseNode ? el('button', { class: 'ghost', title: `Rewrite “${baseNode.label}” in place; ${descendants} node(s) after it follow`,
+          onclick: () => openNodeDialog({ mode: 'amend', node: base, candidate: candidate.id, descendants }) }, 'Replace this node') : null,
+        el('button', { class: 'ghost', onclick: () => discardDraft() }, 'Discard')),
+      el('p', { class: 'hint' }, baseNode ? 'A new node is a branch from the node you started on; other lines are untouched. Replacing rewrites that node, and every node after it follows.' : ''));
   }
-
-  async function backToBase(discard) {
-    const base = S.data.candidate ? S.data.candidate.base : 'default';
-    if (discard) await api('/api/proposal/dismiss', {}).catch(() => {});
-    await load(base);
+  function countDescendants(nid) {
+    let count = 0; const stack = [...(treeNode(nid) ? treeNode(nid).children : [])];
+    while (stack.length) { const id = stack.pop(); count += 1; stack.push(...treeNode(id).children); }
+    return count;
   }
-
-  function changedInputs() {
-    return new Set(isCandidate() ? S.data.candidate.diff.filter((d) => d.id.startsWith('p.')).map((d) => d.id) : []);
-  }
-
-  function row(n, valueNode, extraClass = '') {
-    return el('div', { class: `row ${extraClass} ${S.selected === n.id ? 'on' : ''}`, 'data-id': n.id, onclick: (event) => { if (!['INPUT', 'SELECT'].includes(event.target.tagName)) select(n.id); } },
-      el('div', { class: 'label' }, n.label, n.label !== n.id.slice(2) ? el('small', {}, n.id.slice(2)) : null), valueNode);
+  async function discardDraft() {
+    const base = S.data.node;
+    await api('/api/proposal/dismiss', {}).catch(() => {});
+    await load(base ? 'node:' + base : 'default').catch(() => {});
   }
 
   function renderParams() {
-    const changed = changedInputs();
+    const changed = new Set(isDraft() ? S.data.candidate.diff.filter((d) => d.id.startsWith('p.')).map((d) => d.id) : []);
     const host = $('params'); host.replaceChildren();
     for (const n of nodes().filter((x) => x.kind === 'input')) {
       let editor;
@@ -262,7 +371,10 @@
       host.append(row(n, el('span', { class: 'value' }, editor, n.unit ? el('span', { class: 'unit' }, n.unit) : null), changed.has(n.id) ? 'changed' : ''));
     }
   }
-
+  function row(n, valueNode, extraClass = '') {
+    return el('div', { class: `row ${extraClass} ${S.selected === n.id ? 'on' : ''}`, 'data-id': n.id, onclick: (event) => { if (!['INPUT', 'SELECT'].includes(event.target.tagName)) select(n.id); } },
+      el('div', { class: 'label' }, n.label, n.label !== n.id.slice(2) ? el('small', {}, n.id.slice(2)) : null), valueNode);
+  }
   async function edit(n, value) {
     const name = n.id.slice(2);
     try {
@@ -286,36 +398,34 @@
         el('span', {}, c.label, c.detail ? el('small', {}, c.detail) : null));
     }));
   }
-
   function renderDerived() {
     const items = nodes().filter((n) => n.kind === 'derived');
     $('derived').replaceChildren(...(items.length ? items.map((n) => row(n, el('span', { class: 'value' }, fmt(n.value, n.unit)))) :
       [el('p', { class: 'hint' }, 'model.py has no derive(p). Calculated dimensions appear here once it does.')]));
   }
-
   function renderRequirements() {
     const items = nodes().filter((n) => n.kind === 'requirement');
     $('requirementsBlock').hidden = !items.length;
     $('requirements').replaceChildren(...items.map((n) => el('li', { onclick: () => select(n.id) }, n.label)));
   }
-
   function renderParts() {
     $('parts').replaceChildren(...Object.entries(S.data.metrics).map(([name, m]) => {
       const n = node('part.' + name) || { id: 'part.' + name, label: name };
-      return row(n, el('span', { class: 'value' }, size(m.bbox).map((v) => fmt(v)).join(' × ') + ' mm'));
+      const role = m.role && m.role !== 'printed' ? ` (${m.role})` : '';
+      return row(n, el('span', { class: 'value' }, size(m.bbox).map((v) => fmt(v)).join(' × ') + ' mm' + role));
     }));
   }
-
   function select(id, { fromViewer = false } = {}) {
     S.selected = id;
     document.querySelectorAll('.row').forEach((r) => r.classList.toggle('on', r.dataset.id === id));
     renderSelected();
+    const target = document.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
+    if (target && !fromViewer) target.scrollIntoView({ block: 'nearest' });
     if (!fromViewer && id && id.startsWith('part.') && S.viewer) {
       try { S.viewer.setBoundingBox('/model/' + id.slice(5)); } catch (_) { /* viewer may not support highlight for this id */ }
     }
     publishContext();
   }
-
   function renderSelected() {
     const host = $('selected');
     const n = S.selected && node(S.selected);
@@ -345,7 +455,74 @@
       affects.length && n.kind !== 'part' && n.kind !== 'check' ? el('div', {}, el('div', { class: 'hint' }, 'Changing it can affect'), el('div', { class: 'chips' }, ...affects.filter((x) => x.kind !== 'check').slice(0, 30).map((x) => chip(x.id)))) : null);
   }
 
-  // ------------------------------------------------------------------ measure, export, save
+  // ------------------------------------------------------------------ node and tag dialogs
+  function openNodeDialog(plan) {
+    S.dialog = plan;
+    const amend = plan.mode === 'amend';
+    const target = amend ? treeNode(plan.node) : plan.parent ? treeNode(plan.parent) : null;
+    $('nodeDialogTitle').textContent = amend ? `Replace “${target.label}”` : target ? `New node on “${target.label}”` : 'Save as a root node';
+    $('nodeDialogHint').textContent = amend
+      ? `The node keeps its id and its place; its change becomes this draft. ${plan.descendants} node(s) after it follow, and tags on them will need their checks run again.`
+      : 'A node is one design change. It is saved to tree/nodes/ and never overwritten; commit it to keep it in git.';
+    $('nodeId').value = amend ? plan.node : ''; $('nodeId').disabled = amend;
+    $('nodeLabel').value = amend ? target.label : (S.data.candidate && S.data.candidate.note) || '';
+    $('nodeRequest').value = amend ? target.request || '' : '';
+    $('nodeNote').value = amend ? target.note || '' : '';
+    $('nodeError').textContent = '';
+    $('nodeSubmit').textContent = amend ? 'Replace' : 'Save node';
+    $('nodeDialog').showModal();
+  }
+  $('nodeCancel').onclick = () => $('nodeDialog').close();
+  $('nodeForm').onsubmit = async (event) => {
+    event.preventDefault();
+    const plan = S.dialog;
+    const body = { mode: plan.mode, label: $('nodeLabel').value, request: $('nodeRequest').value, note: $('nodeNote').value, source: 'browser' };
+    if (plan.candidate) body.candidate = plan.candidate;
+    if (plan.mode === 'amend') body.node = plan.node; else { body.name = $('nodeId').value; body.parent = plan.parent; }
+    try {
+      const result = await api('/api/tree/node', body);
+      $('nodeDialog').close();
+      await api('/api/proposal/dismiss', {}).catch(() => {});
+      await refreshTree();
+      await load('node:' + result.id);
+      toast(plan.mode === 'amend' ? `Replaced ${result.id}. ${result.stale_tags && result.stale_tags.length ? 'Tags to check again: ' + result.stale_tags.join(', ') : ''}`
+        : `Saved node ${result.id}. Commit tree/ to keep it in git.`);
+    } catch (error) { $('nodeError').textContent = error.message; }
+  };
+  function openTagDialog(nid) {
+    S.dialog = { node: nid };
+    $('tagDialogTitle').textContent = `Tag “${treeNode(nid).label}”`;
+    $('tagName').value = ''; $('tagLabel').value = ''; $('tagNote').value = ''; $('tagError').textContent = '';
+    $('tagDialog').showModal();
+  }
+  $('tagCancel').onclick = () => $('tagDialog').close();
+  $('tagForm').onsubmit = async (event) => {
+    event.preventDefault();
+    try {
+      const result = await api('/api/tree/tag', { name: $('tagName').value, node: S.dialog.node, label: $('tagLabel').value, note: $('tagNote').value });
+      $('tagDialog').close();
+      await refreshTree();
+      toast(`Tagged ${result.node} as ${result.name}: ${result.verified.passed ? 'checks pass' : 'checks fail'}.`);
+    } catch (error) { $('tagError').textContent = error.message; }
+  };
+  async function deleteTag(name) {
+    if (!confirm(`Remove tag “${name}”? The node stays in the tree.`)) return;
+    try {
+      await api('/api/tree/tag/delete', { name });
+      if (S.viewing === 'tag:' + name) S.viewing = currentNodeRef() || 'default';
+      await refreshTree(); renderTagSelect();
+    } catch (error) { toast(error.message); }
+  }
+  async function verifyTag(name) {
+    try {
+      const result = await api('/api/tree/verify', { tag: name });
+      toast(`Tag ${name}: ${result.verified.passed ? 'checks pass' : 'checks fail: ' + result.verified.failed.join('; ')}`);
+      await refreshTree();
+    } catch (error) { toast(error.message); }
+  }
+  $('tagSelect').onchange = (event) => load(event.target.value).catch(() => {});
+
+  // ------------------------------------------------------------------ measure, export
   function renderPicked() {
     $('picked').textContent = S.picked.length ? S.picked.join('\n') : 'Nothing picked.';
     $('measureResult').textContent = '';
@@ -383,25 +560,6 @@
         (result.checks_passed ? '' : '\nWarning: some checks fail for this design.');
     } catch (error) { toast(error.message); } finally { button.disabled = false; }
   };
-  function openSave() {
-    $('saveError').textContent = ''; $('saveName').value = ''; $('saveLabel').value = '';
-    $('saveNote').value = S.data.candidate && S.data.candidate.note || '';
-    $('saveDialog').showModal();
-  }
-  $('saveCancel').onclick = () => $('saveDialog').close();
-  $('saveForm').onsubmit = async (event) => {
-    event.preventDefault();
-    try {
-      const result = await api('/api/save', { candidate: S.data.candidate.id, name: $('saveName').value, label: $('saveLabel').value, note: $('saveNote').value });
-      $('saveDialog').close();
-      await api('/api/proposal/dismiss', {}).catch(() => {});
-      S.designsKey = '';
-      await poll();
-      await load(result.name);
-      toast(`Saved as ${result.path}. Commit it to keep it in the design history.`);
-    } catch (error) { $('saveError').textContent = error.message; }
-  };
-  $('designSelect').onchange = (event) => load(event.target.value).catch(() => {});
 
   // ------------------------------------------------------------------ agent context
   let contextTimer;

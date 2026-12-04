@@ -3,7 +3,7 @@
     python3 create_project.py ~/designs/phone-stand
     python3 create_project.py ~/designs/phone-stand --setup   # also install dependencies
 
-The new folder is independent: its own model, saved designs, outputs and git
+The new folder is independent: its own model, design tree, outputs and git
 history. Nothing is shared with this repository after it is created.
 """
 import argparse
@@ -20,8 +20,8 @@ SKIP = {'.venv', 'node_modules', 'out', '__pycache__', '.pytest_cache', '.DS_Sto
 
 def _ignore(folder, names):
     skipped = {name for name in names if name in SKIP or name.endswith('.pyc')}
-    if Path(folder).name == 'designs':
-        skipped |= {name for name in names if name != '.gitkeep'}
+    if Path(folder).name in ('nodes', 'tags') and Path(folder).parent.name == 'tree':
+        skipped |= {name for name in names if name != '.gitkeep'}  # a new project starts with an empty design tree
     return skipped
 
 

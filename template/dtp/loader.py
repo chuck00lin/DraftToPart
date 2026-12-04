@@ -14,6 +14,7 @@ import traceback
 from pathlib import Path
 
 _LOCK = threading.RLock()
+_ROOTS = set()  # every project folder loaded so far (the live one and snapshots of old versions)
 
 
 class ModelError(Exception):
@@ -29,7 +30,6 @@ class Project:
         root = root or os.environ.get('DTP_ROOT') or Path(__file__).resolve().parent.parent
         self.root = Path(root).resolve()
         self.model_file = self.root / 'model.py'
-        self.designs = self.root / 'designs'
         self.out = self.root / 'out'
         self._loaded = None  # (fingerprint, Model | ModelError)
 
@@ -67,12 +67,14 @@ class Model:
         self.fingerprint = fingerprint
         self.source = project.model_file.read_text(encoding='utf-8')
         root = str(project.root)
-        if root not in sys.path:
-            sys.path.insert(0, root)
-        # Forget previously imported helper modules from the project folder so they reload too.
+        _ROOTS.add(project.root)
+        if root in sys.path:
+            sys.path.remove(root)
+        sys.path.insert(0, root)  # this folder's helper modules win over another version's
+        # Forget helper modules imported from any project folder so they reload from this one.
         for name, module in list(sys.modules.items()):
             path = getattr(module, '__file__', None)
-            if path and Path(path).resolve().parent == project.root:
+            if path and Path(path).resolve().parent in _ROOTS:
                 del sys.modules[name]
         spec = importlib.util.spec_from_file_location(f'dtp_model_{fingerprint}', project.model_file)
         module = importlib.util.module_from_spec(spec)

@@ -8,7 +8,7 @@ Commit messages written as
     Verified: what was checked, and what was not
 
 are shown as structured cards. Parameter changes are recomputed from the
-designs/*.json files a commit touched, so they never depend on hand-written numbers.
+design-tree node files a commit touched, so they never depend on hand-written numbers.
 """
 import json
 import re
@@ -53,7 +53,7 @@ def _file_at(root, rev, path):
 def design_changes(root, base, rev, files):
     found = []
     for status, path in files:
-        if not (path.startswith('designs/') and path.endswith('.json')):
+        if not (path.startswith('tree/nodes/') and path.endswith('.json')):
             continue
         old = _file_at(root, base, path) if base else ''
         new = (root / path).read_text() if rev == 'WORKTREE' and (root / path).exists() else _file_at(root, rev, path) if rev != 'WORKTREE' else ''

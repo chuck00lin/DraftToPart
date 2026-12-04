@@ -48,7 +48,7 @@
 
   function changesTable(design) {
     if (!design.length) return '';
-    return '<div class="card"><h3>Parameter changes in designs/</h3>' + design.map((d) =>
+    return '<div class="card"><h3>Design-tree nodes in this commit</h3>' + design.map((d) =>
       `<div class="mono small">${esc(d.path)}</div>` + (d.changes.length ? '<table>' + d.changes.map((c) =>
         `<tr><td>${esc(c.key)}</td><td>${esc(value(c.before))} → ${esc(value(c.after))}</td></tr>`).join('') + '</table>' : '<p class="hint">new or removed file</p>')).join('') + '</div>';
   }

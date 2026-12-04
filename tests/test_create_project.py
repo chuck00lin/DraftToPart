@@ -5,10 +5,10 @@ import pytest
 def test_creates_an_independent_project(create_project, tmp_path):
     root, _ = create_project.create(tmp_path / 'folder with spaces' / 'phone stand')
     names = {path.name for path in root.iterdir()}
-    assert {'model.py', 'AGENTS.md', 'CLAUDE.md', 'dtp', 'designs', 'tests', 'guide', 'requirements.txt', 'package.json'} <= names
+    assert {'model.py', 'AGENTS.md', 'CLAUDE.md', 'dtp', 'tree', 'tests', 'guide', 'requirements.txt', 'package.json'} <= names
     assert not names & {'.venv', 'node_modules', 'out'}
     assert (root / 'guide' / 'index.html').exists()
-    assert [p.name for p in (root / 'designs').iterdir()] == ['.gitkeep']
+    assert [p.name for p in (root / 'tree' / 'nodes').iterdir()] == ['.gitkeep']
     assert not list(root.rglob('__pycache__'))
     assert (root / '.git').exists()
 

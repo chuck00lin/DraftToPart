@@ -4,17 +4,43 @@ You are helping a person design a physical part. They describe what they want;
 you write and refine a parametric CAD model in Python (build123d); they review
 it in a 3D workbench in their browser, which rebuilds by itself whenever you
 change something. Work in small, visible steps and keep the person in charge
-of what gets saved.
+of what gets kept.
+
+## The design tree comes first
+
+The design lives in a **tree of design changes**, shown on the left of the
+workbench. Treat CAD like programming: `model.py` is the code, and every design
+the person agrees on is a node in the tree.
+
+- A **node** is one design change on top of a parent node: the parameter values
+  it sets, a short label, why, and the person's own words that asked for it.
+- A node's full design is the `model.py` defaults with every ancestor's change
+  applied in order, root first. Clicking a node rebuilds exactly that design.
+- A **branch** is a new child of any node. To try something different from an
+  earlier point ("go back to the first stand and add a hook"), save a node whose
+  parent is that earlier node. Work done later on another line is simply not on
+  this one.
+- A **tag** is a name pinned to a node: a configuration the person wants to find
+  again, print or compare ("print-1", "with-hook"). Tags can be added, moved and
+  removed at any time. A tag records the revision at which its checks passed; it
+  shows "check again" when its design has changed since.
+- **Amending** a node rewrites its change in place; every node after it follows.
+  Use it for corrections the person wants applied to everything downstream.
+- The tree does not show versions by indentation in the workbench: it is drawn
+  like a git graph (straight line down, a side lane only where a branch forks).
+
+git records the code; the tree records the design. Both are committed.
 
 ## Files
 
 | Path | Owner | Purpose |
 |------|-------|---------|
-| `model.py` | you and the user | The design. Starts as a small example box; replace it freely. |
-| `designs/*.json` | saved by the workbench | Named parameter sets ("versions"). Commit them. |
-| `tests/` | you | Acceptance tests for agreed requirements. |
-| `dtp/` | framework | Workbench server, contract, checks, viewer. Do not edit unless the user asks to change the workbench itself. |
-| `out/` | generated | Previews, exports, browser context. Not committed. |
+| `model.py` | you and the user | The design code. Starts as a small example box; replace it freely. |
+| `tree/nodes/*.json` | written by `python -m dtp node ...` or the workbench | One file per design-tree node. Commit them. Never edit by hand. |
+| `tree/tags/*.json` | written by `python -m dtp tag ...` or the workbench | One file per tag. Commit them. |
+| `tests/` | you | Acceptance tests for agreed requirements. `tests/test_model.py` builds every node. |
+| `dtp/` | framework | Workbench server, tree, contract, checks, viewer. Do not edit unless the user asks to change the workbench itself. |
+| `out/` | generated | Previews, renders, exports, browser context. Not committed. |
 | `guide/` | docs | The illustrated guide, served at `/guide/`. |
 
 Run Python as `.venv/bin/python` (Windows: `.venv\Scripts\python`) from the project folder.
@@ -53,13 +79,26 @@ objects as reference parts with the measurements they gave you.
 
 Write `derive()` as straight-line `d['name'] = expression` statements (helper
 variables and `if` on inputs are fine). The workbench reads those expressions to
-show each formula and what it depends on. Loops still compute correctly but make
-the dependency display conservative.
+show each formula and what it depends on.
 
 Keep all dimensions in `Params` or `derive`, never as unexplained numbers inside
-`build`. That is what lets the user (and you) change the design by parameter.
-Place parts so they do not overlap in the displayed layout (for example, show a
-lid lifted above its box); the framework checks every pair for overlap.
+`build`: nodes can only record what is a parameter. Place parts so they do not
+overlap in the displayed layout (for example, show a lid lifted above its box);
+the framework checks every pair for overlap.
+
+### Changing code without rewriting history
+
+Every node is rebuilt from the current `model.py`. So once nodes exist:
+
+- **Do not change the default of an existing parameter.** That silently changes
+  every node that did not set it. Record new values as a node instead.
+- **Add features behind new parameters whose defaults keep the old shape** (a
+  hook with `hook: bool = False`, magnet holes with `magnet_count: int = 0`).
+  Then save a node that turns the feature on, on whichever line needs it.
+- **Renaming or removing a parameter** makes nodes that set it report a problem.
+  Avoid it; if you must, tell the user which nodes are affected.
+- A genuine bug fix in `build()` may change every node. That is fine; say so,
+  and the tags will show "check again" until `python -m dtp verify` passes.
 
 ## The design loop
 
@@ -68,77 +107,94 @@ another port). Check with `curl -s http://127.0.0.1:8765/api/state`. If it is no
 running, ask the user to start it (`.venv/bin/python -m dtp serve`) or start it
 in the background yourself.
 
-1. **Understand the request.** Read `GET /api/context` to see what the user is
-   looking at and has selected in the browser (a parameter, a dimension, a part,
-   or picked faces/edges with an exact measurement). Missing context means they
-   have not clicked anything; do not invent a selection. Ask about anything that
-   decides the design (sizes, what it must hold or fit, how it is made).
+1. **Know where you are.** `python -m dtp tree` prints the whole tree.
+   `GET /api/context` says which node (or draft) the user is looking at and what
+   they selected: a parameter, a dimension, a part, or picked faces/edges with an
+   exact measurement. "This", "here" and "the current one" usually mean that
+   node. Missing context means they have not clicked anything; do not invent a
+   selection. Ask about anything that decides the design (sizes, what it must
+   hold or fit, how it is made).
 2. **New shapes or formulas: edit `model.py`.** The workbench reloads on save.
-   Then confirm it loaded: `GET /api/state` returns `model.ok` and an error with
-   traceback if not. Run `.venv/bin/python -m dtp check` to build and run every
-   check from the terminal. Then **look at it**: `.venv/bin/python -m dtp view`
-   writes iso/front/right/top PNGs to `out/views/`; open them and confirm the
-   shape is what you meant before describing it to the user. (Front looks along
-   +Y, right looks along -X, top looks down.)
-3. **Changing values: preview, do not edit defaults.**
-   `POST /api/preview` with `{"base": "default", "changes": {"wall": 1.6}, "note": "why"}`.
-   The browser switches to your preview automatically and shows the diff. The
-   response lists changed inputs and derived values, which parts resized or moved,
-   and every check result. Explain these to the user in plain words.
-4. **Save only when the user wants it.** `POST /api/save` with
-   `{"candidate": "<preview id>", "name": "taller-box", "label": "...", "note": "..."}`.
-   Saves never overwrite; pick a new name. Change the defaults in `Params` only
-   when the user wants a new baseline.
-5. **Commit each design step** so it appears on the History page (`/history`):
+   Confirm it loaded (`GET /api/state` returns `model.ok`, or an error with a
+   traceback) and run `.venv/bin/python -m dtp check`. Then **look at it**:
+   `.venv/bin/python -m dtp view` writes iso/front/right/top PNGs to `out/views/`;
+   open them and confirm the shape is what you meant before describing it.
+   (Front looks along +Y, right looks along -X, top looks down.)
+3. **New values: preview a draft on a node, do not edit defaults.**
+   `POST /api/preview` with `{"base": "node:<id>", "changes": {"wall": 1.6}, "note": "why"}`
+   or `python -m dtp preview --base node:<id> wall=1.6 --note "why"`. The browser
+   switches to your draft automatically and shows what changed: inputs, derived
+   values, which parts resized or moved, every check. Explain it in plain words.
+4. **When the user agrees, save the node.** Commit the `model.py` change first
+   (so the node records which code it was made with), then:
 
    ```
-   Taller box for spice jars
-
-   Request: "make it fit jars 45 mm tall" (the user's words)
-   Change: inner_height 30 -> 48; saved as designs/spice-jars.json
-   Verified: python -m dtp check passes; lid fit not printed yet
+   python -m dtp node save <id> --parent <node> --from candidate:<draft id> \
+       --label "Cradle gap 11 mm (phone 9.5 + 1.5 room)" \
+       --request "<the user's words, verbatim, in their language>" \
+       --note "why; what you checked; what still needs a test print"
    ```
 
-6. **Export when asked.** `POST /api/export` with `{"design": "<name>"}` or
-   `.venv/bin/python -m dtp export <name>` writes STL per part and a STEP
-   assembly to `out/export/`.
+   You can also give values directly: `python -m dtp node save <id> --parent <node> wall=1.6 ...`.
+   The very first design is a root: `python -m dtp node save <id> --root ...`.
+   Then commit `tree/`: `git add -A && git commit -m "<node label>"`.
+5. **Corrections vs alternatives.** Tuning a value after a test print (hole 3.0
+   too tight, make it 3.2) is a correction: if everything after that node should
+   get it, `python -m dtp node amend <id> hole_d=3.2` (or `--from` a draft made on
+   that node); otherwise save a child node. A genuinely different approach the
+   user wants to compare is a **branch**: save it with the earlier node as parent.
+   Ask when it is unclear which one the user means.
+6. **Status, tags and checks.** Mark nodes `adopted` (default), `draft`
+   (not agreed yet), `superseded` (replaced by a later node) or `rejected` (the
+   user turned it down; keep it, it is history): `python -m dtp node set <id> --status rejected --note "<their reason>"`.
+   When the user wants to keep a configuration, tag it:
+   `python -m dtp tag print-1 <node> --label "First test print"`. After code
+   changes, `python -m dtp verify` re-runs the checks of every tag.
+7. **Export when asked.** `python -m dtp export tag:print-1` (or `node:<id>`)
+   writes an STL per printed part and STEP files to `out/export/`.
+
+A design reference is `node:<id>`, `tag:<name>`, `candidate:<id>` (a draft) or
+`default` (model.py with no node). Commands that take one default to the newest node.
 
 ## API reference
 
 | Method and path | Body / query | Returns |
 |-----------------|--------------|---------|
-| `GET /api/state` | | model health, saved designs, latest preview |
-| `GET /api/design?design=NAME` | `default`, a saved name, or `candidate:<id>` | params, derived values, metrics, checks, full contract |
-| `GET /api/context` | | the user's current view and selection |
-| `POST /api/preview` | `base`, `changes`, optional `note`, `revision` | candidate with diff and checks |
-| `POST /api/save` | `candidate`, `name`, optional `label`, `note` | saved file path |
+| `GET /api/state` | | model health, the tree's version, latest draft |
+| `GET /api/tree` | | every node (change, parent, children, tags, problems) and every tag (check state) |
+| `GET /api/design?design=REF` | | params, derived values, metrics, checks, full contract |
+| `GET /api/context` | | the node or draft the user is looking at, and their selection |
+| `POST /api/preview` | `base`, `changes`, optional `note`, `revision` | a draft with its diff and checks |
+| `POST /api/tree/node` | `mode: "branch"`, `name`, `parent` (or omit to use the draft's node), `candidate` or `changes`, `label`, `request`, `note`, `status` | the new node |
+| `POST /api/tree/node` | `mode: "amend"`, `node`, `candidate` (made on that node) or `changes` | the node, its descendants, tags to check again |
+| `POST /api/tree/node/update` | `node`, any of `status`, `label`, `request`, `note` | the node |
+| `POST /api/tree/tag` / `.../tag/delete` / `/api/tree/verify` | `name`, `node`, `label`, `note` / `name` / `tag` | the tag and its check record |
 | `POST /api/measure` | `design`, `ids` (one or two picked ids) | exact OCCT size, length, area, distance |
 | `POST /api/export` | `design` | written files |
-| `GET /api/history` | | git design history |
-
-Without the server, the same operations exist on the command line:
-`python -m dtp check|contract|view|export [design]` and
-`python -m dtp preview --base default key=value ... --note "why"`.
+| `GET /api/history` | | git commits |
 
 ## Honesty rules
 
 - Say what a check actually covers. Passing checks means valid solids, no overlap
   in the displayed layout, and whatever `checks()` tests. It does not prove fit,
   strength, printability or that the part works. Say what still needs a physical
-  test print.
+  test print, and write it in the node's note.
 - Keep requirements, design choices, calculated values and measurements of real
   objects separate. Never relax a requirement or a check to make it pass; tell the
   user instead.
-- When the user gives a measurement of a real object, record where it came from
-  (in `LABELS`, a comment, or the commit message).
-- If you are unsure what the user meant, show a preview and ask before saving.
+- The user's words go in `--request` exactly as they said them. Measurements
+  they gave are labelled "(measured)" in `LABELS`; values you assumed are
+  labelled "(assumed)" and mentioned in the node note until confirmed.
+- The tree records what happened. Do not delete or hand-edit nodes to make the
+  history look cleaner; mark them `superseded` or `rejected` instead.
+- If you are unsure what the user meant, show a draft and ask before saving a node.
 
 ## Environment notes
 
 - **Codex**: the default sandbox blocks network access, including localhost, so
   API calls fail with "Couldn't connect". Ask the user to start Codex with
   `codex -c sandbox_workspace_write.network_access=true`, or use the
-  `python -m dtp` commands above.
+  `python -m dtp` commands above (they work without the server).
 - **Claude Code**: allow `curl` or the project's Python when asked.
 - The server binds to 127.0.0.1 only. One browser view is shared per server;
   use another project folder and port for unrelated work.

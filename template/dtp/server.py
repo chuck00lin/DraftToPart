@@ -4,13 +4,14 @@ The browser and coding agents use the same HTTP API (see AGENTS.md).
 """
 import json
 import mimetypes
+from dataclasses import asdict
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import contract as contract_mod
-from . import designs, geometry, history, loader
+from . import designs, geometry, history, loader, tree
 
 WEB = Path(__file__).resolve().parent / 'web'
 MAX_BODY = 200_000
@@ -21,14 +22,15 @@ def project():
 
 
 def state():
-    """Cheap status the browser polls: model health, designs, latest proposal."""
+    """Cheap status the browser polls: model health, the design tree's version, latest proposal."""
     current = project()
-    result = dict(project=current.root.name, fingerprint=current.fingerprint(), proposal=designs.proposal(current))
+    result = dict(project=current.root.name, fingerprint=current.fingerprint(), proposal=designs.proposal(current),
+                  tree=tree.key(current))
     try:
         model = current.model()
-        result.update(model=dict(ok=True, title=model.title), designs=designs.list_designs(current, model))
+        result.update(model=dict(ok=True, title=model.title))
     except loader.ModelError as error:
-        result.update(model=dict(ok=False, error=str(error), detail=error.detail), designs=[])
+        result.update(model=dict(ok=False, error=str(error), detail=error.detail))
     return result
 
 
@@ -37,6 +39,42 @@ def _evaluation_for(query):
     model = current.model()
     params, _ = designs.resolve(current, model, query.get('design') or designs.DEFAULT)
     return geometry.evaluate(model, params)
+
+
+def _params_for_node(current, model, request, base_node):
+    """Full parameters for a node save: from a preview (candidate), or base node + explicit changes."""
+    if request.get('candidate'):
+        candidate = designs.load_candidate(current, request['candidate'])
+        if candidate['model_fingerprint'] != model.fingerprint:
+            raise ValueError('model.py changed after this preview; preview again before saving it')
+        return contract_mod.coerce(model, candidate['params'], fill_missing=True, drop_unknown=True)[0], candidate.get('base_node')
+    changes = request.get('changes') or {}
+    if not isinstance(changes, dict):
+        raise ValueError('changes must be an object of parameter -> value')
+    base = tree.compose(model, base_node, tree.catalog(current))[0] if base_node else model.Params()
+    return contract_mod.coerce(model, {**asdict(base), **changes})[0], base_node
+
+
+def tree_node(current, model, request):
+    """branch: grow a child of `parent` (default: the preview's base node). amend: rewrite `node` in place."""
+    mode = request.get('mode', 'branch')
+    if mode == 'branch':
+        parent = request['parent'] if 'parent' in request else None
+        params, preview_base = _params_for_node(current, model, request, parent)
+        if 'parent' not in request:
+            parent = preview_base
+        return tree.save_node(current, model, request.get('name'), params, parent, label=request.get('label', ''),
+                              request=request.get('request', ''), note=request.get('note', ''),
+                              status=request.get('status', 'adopted'), source=request.get('source', 'agent'))
+    if mode == 'amend':
+        node = request.get('node')
+        params, preview_base = _params_for_node(current, model, request, node)
+        if request.get('candidate') and preview_base != node:
+            raise ValueError(f'this preview was made on {preview_base or "the defaults"}, not on {node}; preview on {node} first')
+        record = tree.amend_node(current, model, node, params, request.get('label'), request.get('request'), request.get('note'))
+        stale = [name for name, tag in tree.view(current, model)['tags'].items() if tag['stale']]
+        return dict(record, stale_tags=stale)
+    raise ValueError('mode must be branch or amend')
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -82,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route in ('/', '/index.html'):
                 self.static(WEB / 'index.html')
-            elif route in ('/app.js', '/app.css', '/history.html'):
+            elif route in ('/app.js', '/app.css', '/tree.js', '/history.html'):
                 self.static(WEB / route.lstrip('/'))
             elif route == '/history':
                 self.static(WEB / 'history.html')
@@ -103,9 +141,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.static(target)
             elif route == '/api/state':
                 self.reply(200, state())
-            elif route == '/api/designs':
-                current = project()
-                self.reply(200, designs.list_designs(current, current.model()))
             elif route == '/api/design':
                 current = project()
                 self.reply(200, designs.design_payload(current, current.model(), query.get('design')))
@@ -115,6 +150,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, designs.load_candidate(project(), query.get('id', '')))
             elif route == '/api/context':
                 self.reply(200, designs.read_context(project()))
+            elif route == '/api/tree':
+                current = project()
+                self.reply(200, tree.view(current, current.model()))
             elif route == '/api/history':
                 self.reply(200, history.tree(project().root))
             elif route == '/api/history/commit':
@@ -139,13 +177,25 @@ class Handler(BaseHTTPRequestHandler):
             route = urlparse(self.path).path
             if route == '/api/preview':
                 result = designs.preview(current, current.model(), request)
-            elif route == '/api/save':
-                result = designs.save(current, current.model(), request)
             elif route == '/api/proposal/dismiss':
                 designs.dismiss_proposal(current)
                 result = dict(status='dismissed')
             elif route == '/api/context':
                 result = designs.write_context(current, current.model(), request)
+            elif route == '/api/tree/node':
+                result = tree_node(current, current.model(), request)
+                if request.get('candidate'):
+                    designs.dismiss_proposal(current)
+            elif route == '/api/tree/node/update':
+                result = tree.update_node(current, request.get('node'), request.get('status'), request.get('label'),
+                                          request.get('request'), request.get('note'))
+            elif route == '/api/tree/tag':
+                result = tree.save_tag(current, current.model(), request.get('name'), request.get('node'),
+                                       request.get('label', ''), request.get('note'))
+            elif route == '/api/tree/tag/delete':
+                result = tree.delete_tag(current, request.get('name'))
+            elif route == '/api/tree/verify':
+                result = tree.verify_tag(current, current.model(), request.get('tag'))
             elif route == '/api/measure':
                 evaluation = _evaluation_for(request)
                 if request.get('scene_id') and request['scene_id'] != evaluation.revision:

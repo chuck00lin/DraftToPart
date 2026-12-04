@@ -12,19 +12,22 @@
 <div class="app">
   <header class="topbar">
     <div class="brand"><span class="eyebrow">DraftToPart</span><h1 id="title">Workbench</h1></div>
-    <label class="design-pick"><span>Design</span><select id="designSelect" aria-label="Design"></select></label>
+    <label class="design-pick"><span>Tag</span><select id="tagSelect" aria-label="Tagged designs"></select></label>
     <span id="statusPill" class="pill">loading</span>
     <nav class="links">
       <a href="/guide/" target="_blank" rel="noopener">Guide</a>
-      <a href="/history" target="_blank" rel="noopener">History</a>
+      <a href="/history" target="_blank" rel="noopener" title="Every git commit with its files">Commits</a>
       <a href="/api/context" target="_blank" rel="noopener" title="What your coding agent reads about your current selection">Agent view</a>
     </nav>
   </header>
+
+  <aside id="designTree" class="tree-panel" aria-label="Design tree"></aside>
 
   <main id="viewport" aria-label="3D view"><div id="cad"></div><p id="viewportMessage" class="viewport-message">Loading the model…</p></main>
 
   <aside class="rail" aria-label="Inspector">
     <div id="banners"></div>
+    <section id="nodeCard" aria-label="What the 3D view shows"></section>
 
     <section id="selectedSection">
       <h2>Selected</h2>
@@ -73,20 +76,34 @@
   </aside>
 </div>
 
-<dialog id="saveDialog">
-  <form id="saveForm" method="dialog">
-    <h3>Save this design</h3>
-    <p class="hint">Saved designs go to <code>designs/&lt;name&gt;.json</code>. Saving never overwrites an existing design.</p>
-    <label>Name <input id="saveName" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,59}" placeholder="taller-box"></label>
-    <label>Label <input id="saveLabel" maxlength="120" placeholder="Taller box for spice jars"></label>
-    <label>Note <textarea id="saveNote" rows="3" maxlength="1000" placeholder="Why this version exists"></textarea></label>
-    <p id="saveError" class="error" role="alert"></p>
-    <div class="actions end"><button type="button" class="ghost" id="saveCancel">Cancel</button><button type="submit" id="saveSubmit">Save</button></div>
+<dialog id="nodeDialog">
+  <form id="nodeForm" method="dialog">
+    <h3 id="nodeDialogTitle">Save as a node</h3>
+    <p id="nodeDialogHint" class="hint"></p>
+    <label>Id <input id="nodeId" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,59}" placeholder="taller-back"></label>
+    <label>Label <input id="nodeLabel" maxlength="140" required placeholder="Taller back support: 90 mm"></label>
+    <label>Your words (optional) <textarea id="nodeRequest" rows="2" placeholder="What you asked for, in your own words"></textarea></label>
+    <label>Why / notes <textarea id="nodeNote" rows="3" placeholder="Why this change; test print results"></textarea></label>
+    <p id="nodeError" class="error" role="alert"></p>
+    <div class="actions end"><button type="button" class="ghost" id="nodeCancel">Cancel</button><button type="submit" id="nodeSubmit">Save node</button></div>
+  </form>
+</dialog>
+
+<dialog id="tagDialog">
+  <form id="tagForm" method="dialog">
+    <h3 id="tagDialogTitle">Tag this node</h3>
+    <p class="hint">A tag is a name for a configuration you want to find again, print or compare. Adding one runs the checks and records the result. Tags can be moved or removed any time.</p>
+    <label>Name <input id="tagName" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,59}" placeholder="print-v1"></label>
+    <label>Label <input id="tagLabel" maxlength="140" placeholder="First test print"></label>
+    <label>Note <textarea id="tagNote" rows="2"></textarea></label>
+    <p id="tagError" class="error" role="alert"></p>
+    <div class="actions end"><button type="button" class="ghost" id="tagCancel">Cancel</button><button type="submit">Add tag</button></div>
   </form>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="/vendor/three-cad-viewer.js"></script>
+<script src="/tree.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>
