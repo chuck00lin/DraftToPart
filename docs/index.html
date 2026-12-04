@@ -1,1 +1,263 @@
-<!doctype html><title>DraftToPart guide</title><p>DraftToPart guide (placeholder)</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DraftToPart guide</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --paper: #f3f1ec; --panel: #fbfaf7; --ink: #1d1f23; --ink-2: #5d6169; --rule: #d6d2c8; --accent: #b5301f; --line: #1f5fbf;
+  --ok: #2e7d4f; --bad: #b43d35; --muted: #8b94a3; --code: #ebe8e0;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans TC", "PingFang TC", sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif TC", "Songti TC", serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #15171a; --panel: #1c1f23; --ink: #e8e6e1; --ink-2: #a3a7ae; --rule: #33373e; --accent: #e2634d; --line: #6c9ce6; --code: #24282e; }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.65 var(--sans); }
+:lang(zh-Hant) body, body.zh { font-size: 17px; }
+[data-lang="en"] [lang="zh-Hant"], [data-lang="zh"] [lang="en"] { display: none !important; }
+a { color: var(--accent); }
+code, pre, kbd { font-family: var(--mono); font-size: .88em; }
+code { background: var(--code); padding: .1em .35em; border-radius: 4px; }
+pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; margin: 0; }
+pre code { background: none; padding: 0; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); }
+header.top .wrap { display: flex; align-items: center; gap: 22px; height: 54px; }
+.brand { font: 650 12px var(--sans); letter-spacing: .18em; text-transform: uppercase; }
+nav.toc { display: flex; gap: 16px; font-size: 14px; overflow-x: auto; white-space: nowrap; }
+nav.toc a { color: var(--ink-2); text-decoration: none; }
+nav.toc a:hover { color: var(--accent); }
+.lang { margin-left: auto; display: flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; flex: none; }
+.lang button { all: unset; cursor: pointer; padding: 3px 10px; font-size: 13px; color: var(--ink-2); }
+.lang button.on { background: var(--ink); color: var(--paper); }
+.hero { padding: 64px 0 28px; }
+.hero h1 { font: 500 clamp(34px, 5vw, 54px)/1.12 var(--serif); margin: 0 0 18px; letter-spacing: -.01em; max-width: 16em; }
+.hero p.lede { font-size: 20px; color: var(--ink-2); max-width: 36em; margin: 0; }
+section { padding: 44px 0 20px; border-top: 1px solid var(--rule); }
+section h2 { font: 500 30px/1.2 var(--serif); margin: 0 0 6px; }
+section .kicker { font: 650 12px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 0 0 8px; }
+h3 { font-size: 18px; margin: 28px 0 8px; }
+p { margin: 0 0 14px; max-width: 42em; }
+figure { margin: 22px 0 28px; }
+figure img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--rule); background: var(--panel); }
+figcaption { font-size: 14px; color: var(--ink-2); margin-top: 8px; max-width: 46em; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.steps { counter-reset: step; display: grid; gap: 14px; margin: 18px 0; padding: 0; list-style: none; }
+.steps > li { counter-increment: step; display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; }
+.steps > li::before { content: counter(step); width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font: 600 14px var(--sans); margin-top: 2px; }
+.steps > li p { margin: 0 0 6px; }
+.callout { background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 18px; margin: 18px 0; }
+.callout p:last-child { margin-bottom: 0; }
+.prompt { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; margin: 10px 0; display: grid; gap: 6px; }
+.prompt .when { font: 650 11.5px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.prompt blockquote { margin: 0; font: 17px/1.5 var(--serif); }
+.prompt .does { font-size: 14px; color: var(--ink-2); }
+.cookbook { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.concepts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+.concept { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px; }
+.concept strong { display: block; font-size: 15px; margin-bottom: 4px; }
+.concept span { font-size: 14px; color: var(--ink-2); line-height: 1.5; display: block; }
+table.ref { width: 100%; border-collapse: collapse; font-size: 15px; margin: 12px 0 20px; }
+table.ref td { border-bottom: 1px solid var(--rule); padding: 8px 10px 8px 0; vertical-align: top; }
+table.ref td:first-child { white-space: nowrap; }
+svg.diagram { width: 100%; height: auto; display: block; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.diagram text { font: 13px var(--sans); fill: var(--ink); }
+.diagram .small { font-size: 11.5px; fill: var(--ink-2); }
+.diagram .mono { font: 11.5px var(--mono); fill: var(--ink-2); }
+footer { padding: 40px 0 60px; color: var(--ink-2); font-size: 14px; border-top: 1px solid var(--rule); }
+@media (max-width: 760px) {
+  .grid2, .cookbook { grid-template-columns: 1fr; }
+  .concepts { grid-template-columns: 1fr 1fr; }
+  nav.toc { display: none; }
+}
+</style>
+</head>
+<body data-lang="en">
+<header class="top"><div class="wrap">
+  <span class="brand">DraftToPart</span>
+  <nav class="toc">
+    <a href="#start"><span lang="en">Start</span><span lang="zh-Hant">開始</span></a>
+    <a href="#tree"><span lang="en">Design tree</span><span lang="zh-Hant">設計樹</span></a>
+    <a href="#loop"><span lang="en">The loop</span><span lang="zh-Hant">設計流程</span></a>
+    <a href="#prompts"><span lang="en">Prompts</span><span lang="zh-Hant">指令範例</span></a>
+    <a href="#checks"><span lang="en">Checks</span><span lang="zh-Hant">檢查</span></a>
+    <a href="#reference"><span lang="en">Reference</span><span lang="zh-Hant">參考</span></a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language"><button data-set="en">EN</button><button data-set="zh">中文</button></div>
+</div></header>
+
+<main class="wrap">
+<div class="hero">
+  <h1><span lang="en">Describe a part. Your agent builds it. The design tree remembers why.</span><span lang="zh-Hant">說出你要的零件，agent 幫你建模，設計樹記住每一步為什麼。</span></h1>
+  <p class="lede"><span lang="en">DraftToPart is a local workbench for designing 3D-printable parts with a coding agent (Claude Code or Codex). You talk; the agent writes a parametric CAD model in Python; you check it in 3D in your browser. Every change you agree on becomes a node in a design tree, so you can always go back, branch, compare and print any version.</span><span lang="zh-Hant">DraftToPart 是在你自己電腦上跑的設計工作台，讓你和程式 agent（Claude Code 或 Codex）一起設計 3D 列印零件。你用說的，agent 用 Python 寫參數化 CAD 模型，你在瀏覽器裡看 3D 檢查。每個你同意的變更都會成為設計樹上的一個節點，隨時可以回到任何一版、從那裡開分支、比較、列印。</span></p>
+</div>
+
+<figure>
+  <img src="img/workbench.png" alt="The workbench: the design tree on the left, the 3D view in the middle, the node and its parameters on the right">
+  <figcaption><span lang="en">The workbench. Left: the design tree, one row per design change. Middle: the 3D view of the node you clicked. Right: what that node changed and why, then every parameter, check and calculated dimension.</span><span lang="zh-Hant">工作台。左邊是設計樹，每一列是一次設計變更；中間是你點選節點的 3D；右邊是這個節點改了什麼、為什麼，以及所有參數、檢查與計算尺寸。</span></figcaption>
+</figure>
+
+<section id="start">
+  <p class="kicker"><span lang="en">1 · Start</span><span lang="zh-Hant">1 · 開始</span></p>
+  <h2><span lang="en">Set up once, then one folder per part</span><span lang="zh-Hant">裝一次，之後每個零件一個資料夾</span></h2>
+  <p><span lang="en">You need <a href="https://docs.astral.sh/uv/">uv</a> (it installs Python 3.11 for you), <a href="https://nodejs.org/">Node.js</a> 18 or newer (for the 3D viewer), git, and Claude Code or Codex signed in with your own account.</span><span lang="zh-Hant">需要 <a href="https://docs.astral.sh/uv/">uv</a>（會自動幫你裝 Python 3.11）、<a href="https://nodejs.org/">Node.js</a> 18 以上（3D 檢視器用）、git，以及用你自己帳號登入的 Claude Code 或 Codex。</span></p>
+  <ol class="steps">
+    <li><div><p><span lang="en">Get DraftToPart and create a project folder for your part. It is a fresh, independent folder with its own git history.</span><span lang="zh-Hant">下載 DraftToPart，為你的零件建一個專案資料夾。它是全新、獨立的資料夾，有自己的 git 歷史。</span></p>
+<pre><code>git clone https://github.com/chuck00lin/DraftToPart
+python3 DraftToPart/create_project.py ~/parts/phone-stand --setup</code></pre></div></li>
+    <li><div><p><span lang="en">Start the workbench and open it in your browser.</span><span lang="zh-Hant">啟動工作台，用瀏覽器打開。</span></p>
+<pre><code>cd ~/parts/phone-stand
+.venv/bin/python -m dtp serve        # http://127.0.0.1:8765</code></pre></div></li>
+    <li><div><p><span lang="en">In a second terminal, in the same folder, start your agent. It reads <code>AGENTS.md</code> and knows how to work here.</span><span lang="zh-Hant">在第二個終端機、同一個資料夾裡啟動 agent。它會讀 <code>AGENTS.md</code>，知道在這裡怎麼工作。</span></p>
+<pre><code>claude
+# or
+codex -c sandbox_workspace_write.network_access=true</code></pre></div></li>
+    <li><div><p><span lang="en">Tell it what you want to make. The example box on screen is only a placeholder; your agent replaces it.</span><span lang="zh-Hant">告訴它你要做什麼。畫面上的範例盒子只是佔位，agent 會換掉它。</span></p></div></li>
+  </ol>
+</section>
+
+<section id="tree">
+  <p class="kicker"><span lang="en">2 · The core idea</span><span lang="zh-Hant">2 · 核心概念</span></p>
+  <h2><span lang="en">A design tree, not a parts tree</span><span lang="zh-Hant">是設計樹，不是零件樹</span></h2>
+  <p><span lang="en">Traditional CAD shows a tree of features and parts. DraftToPart shows a tree of <em>design decisions</em>. CAD is treated like programming: <code>model.py</code> is the code, and every design you agree on is a node, a small change on top of the node before it.</span><span lang="zh-Hant">傳統 CAD 顯示的是特徵和零件的樹。DraftToPart 顯示的是<em>設計決策</em>的樹。把 CAD 當成寫程式：<code>model.py</code> 是程式碼，每個你同意的設計都是一個節點，是在前一個節點上的一個小變更。</span></p>
+
+  <svg class="diagram" viewBox="0 0 920 300" role="img" aria-label="A design tree: a root, a first fork, a line of changes, a rejected branch and a tag">
+    <g stroke-width="2" fill="none">
+      <line x1="40" y1="40" x2="40" y2="250" stroke="var(--line)"/>
+      <path d="M40 40 L40 55 C40 70 62 70 62 85" stroke="var(--rule)"/>
+      <path d="M40 130 L40 145 C40 160 62 160 62 175" stroke="var(--rule)"/>
+    </g>
+    <circle cx="40" cy="40" r="6" fill="var(--line)"/><text x="80" y="44">First stand: 65° back, 11 mm cradle</text><text class="mono" x="420" y="44">root · model.py defaults</text>
+    <circle cx="62" cy="85" r="6" fill="var(--bad)"/><text x="80" y="89" style="text-decoration: line-through; fill: var(--ink-2)">Wire frame version</text><text class="mono" x="420" y="89">style "wire" · rejected: too wobbly</text>
+    <circle cx="40" cy="130" r="6" fill="var(--line)"/><text x="80" y="134">Longer base after it tipped over</text><text class="mono" x="420" y="134">base_depth 86 → 110</text>
+    <circle cx="62" cy="175" r="6" fill="var(--ok)"/><text x="80" y="179">Cable out the back</text><text class="mono" x="420" y="179">cable_exit "front" → "back" · a branch to compare</text>
+    <circle cx="40" cy="220" r="6" fill="var(--line)"/><text x="80" y="224">Cradle 40 mm up for a 35 mm plug</text><text class="mono" x="420" y="224">cradle_height 32 → 40</text>
+    <rect x="335" y="211" width="56" height="18" rx="4" fill="none" stroke="var(--accent)"/><text x="343" y="224" style="font: 600 11px var(--mono); fill: var(--accent)">print-2</text>
+    <circle cx="40" cy="250" r="7" fill="var(--panel)" stroke="var(--line)" stroke-width="2.5"/><text x="80" y="254" class="small">← the node you are looking at; its line back to the root is drawn in blue</text>
+  </svg>
+
+  <div class="concepts">
+    <div class="concept"><strong><span lang="en">Node</span><span lang="zh-Hant">節點</span></strong><span><span lang="en">One design change: the values it sets, a label, why, and your own words that asked for it.</span><span lang="zh-Hant">一次設計變更：設了哪些值、標題、為什麼，以及你要求它的原話。</span></span></div>
+    <div class="concept"><strong><span lang="en">Branch</span><span lang="zh-Hant">分支</span></strong><span><span lang="en">A new child of any node. Go back to an early version and try something else; later work on other lines stays out.</span><span lang="zh-Hant">從任何節點長出的新子節點。回到早期版本試別的做法，其他線後來的修改不會混進來。</span></span></div>
+    <div class="concept"><strong><span lang="en">Tag</span><span lang="zh-Hant">標籤</span></strong><span><span lang="en">A name on a node, like “print-2”. Add, move or remove any time. It remembers whether its checks passed.</span><span lang="zh-Hant">貼在節點上的名字，例如「print-2」。隨時新增、移動、刪除，並記得檢查是否通過。</span></span></div>
+    <div class="concept"><strong><span lang="en">Replace</span><span lang="zh-Hant">置換</span></strong><span><span lang="en">Rewrite a node in place. Every node after it follows, and tags on them ask to be checked again.</span><span lang="zh-Hant">原地改寫一個節點。它後面的節點全部跟著變，上面的標籤會要求重新檢查。</span></span></div>
+  </div>
+
+  <div class="grid2">
+    <figure>
+      <img src="img/tree-hover.png" alt="Hovering a node shows what it changed and the user's words">
+      <figcaption><span lang="en">Hover a node to see your words, why the change was made, and each value before → after. Click it to rebuild that design in 3D.</span><span lang="zh-Hant">滑過節點會看到你的原話、為什麼這樣改、每個值的前後變化。點下去就在 3D 重建那一版。</span></figcaption>
+    </figure>
+    <figure>
+      <img src="img/draft.png" alt="Editing a value creates an unsaved draft on the current node">
+      <figcaption><span lang="en">Edit any value and you get a draft on that node (dashed circle). Save it as a new node, use it to replace the node, or discard it.</span><span lang="zh-Hant">改任何一個值就會在該節點上產生草稿（虛線圓圈）。可以存成新節點、拿來置換這個節點，或捨棄。</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="loop">
+  <p class="kicker"><span lang="en">3 · The loop</span><span lang="zh-Hant">3 · 設計流程</span></p>
+  <h2><span lang="en">Talk, look, keep, print, report back</span><span lang="zh-Hant">說、看、留、印、回報</span></h2>
+  <ol class="steps">
+    <li><div><p><strong><span lang="en">Say what it must do.</span><span lang="zh-Hant">說出它要做到什麼。</span></strong> <span lang="en">What it holds or fits, real measurements, how it will be printed. Give numbers you measured; your agent marks the ones it had to assume.</span><span lang="zh-Hant">要放什麼、要卡住什麼、實際量到的尺寸、打算怎麼印。給你量過的數字；agent 會標出它自己假設的值。</span></p></div></li>
+    <li><div><p><strong><span lang="en">Look at it.</span><span lang="zh-Hant">看它。</span></strong> <span lang="en">The workbench rebuilds the moment the agent saves. Turn it, click parts and dimensions, pick two faces and press Measure for an exact distance. Your agent sees what you clicked, so “make this thicker” works.</span><span lang="zh-Hant">agent 一存檔工作台就重建。轉動它、點零件和尺寸，選兩個面按「Measure」得到精確距離。agent 看得到你點了什麼，所以「把這裡加厚」它聽得懂。</span></p></div></li>
+    <li><div><p><strong><span lang="en">Keep what you agree on.</span><span lang="zh-Hant">留下你同意的。</span></strong> <span lang="en">Value changes arrive as a draft first. When you are happy, say so; the agent saves it as a node with your words and commits it.</span><span lang="zh-Hant">數值的修改會先以草稿出現。你滿意就說一聲，agent 會把它存成節點（附上你的原話）並 commit。</span></p></div></li>
+    <li><div><p><strong><span lang="en">Tag and print.</span><span lang="zh-Hant">貼標籤、列印。</span></strong> <span lang="en">Ask for a tag like “print-1” and an export. STL files for the printed parts land in <code>out/export/</code>.</span><span lang="zh-Hant">請它貼個「print-1」之類的標籤並匯出。要印的零件 STL 會放在 <code>out/export/</code>。</span></p></div></li>
+    <li><div><p><strong><span lang="en">Report what the print taught you.</span><span lang="zh-Hant">回報試印的結果。</span></strong> <span lang="en">“Too tight”, “it tips over”, “the plug is 35 mm”. Small corrections continue the line; a different idea becomes a branch you can compare side by side.</span><span lang="zh-Hant">「太緊」「會倒」「插頭有 35 mm」。小修正延續同一條線；不同的想法變成分支，可以並排比較。</span></p></div></li>
+  </ol>
+  <figure>
+    <img src="img/grown-tree.png" alt="A design tree after three rounds of conversation">
+    <figcaption><span lang="en">A real tree after three messages to an agent: the first stand, the corrections after a test print, and a branch with the cable out the back, tagged for the next print.</span><span lang="zh-Hant">對 agent 說了三次話之後的真實設計樹：第一版支架、試印後的修正、一條纜線改從背面出的分支，並標好下一次要印的版本。</span></figcaption>
+  </figure>
+</section>
+
+<section id="prompts">
+  <p class="kicker"><span lang="en">4 · Prompt cookbook</span><span lang="zh-Hant">4 · 指令範例</span></p>
+  <h2><span lang="en">Designing by instruction</span><span lang="zh-Hant">用指令設計</span></h2>
+  <p><span lang="en">Write in any language; your words are stored exactly as you wrote them. Good prompts say what the part must hold, fit or survive, with numbers you measured.</span><span lang="zh-Hant">用任何語言都可以，你的話會原封不動記下來。好的指令會說清楚零件要放什麼、卡什麼、承受什麼，並附上你量到的數字。</span></p>
+  <div class="cookbook">
+    <div class="prompt"><span class="when"><span lang="en">Start</span><span lang="zh-Hant">開始</span></span>
+      <blockquote><span lang="en">Design a wall hook for a 28 mm thick bike tyre. It screws to the wall with two 4 mm screws and must print without supports.</span><span lang="zh-Hant">設計一個掛單車的壁掛鉤，輪胎厚 28 mm，用兩根 4 mm 螺絲鎖牆，要能免支撐列印。</span></blockquote>
+      <span class="does"><span lang="en">The agent writes model.py, checks it, renders it, and saves the first node (the root).</span><span lang="zh-Hant">agent 寫 model.py、檢查、算圖確認，存成第一個節點（根）。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">Real objects</span><span lang="zh-Hant">實物尺寸</span></span>
+      <blockquote><span lang="en">My jars are 45 mm across and 92 mm tall. I measured with calipers. Fit four in a row.</span><span lang="zh-Hant">我的罐子直徑 45、高 92 mm，用游標卡尺量的。一排放四個。</span></blockquote>
+      <span class="does"><span lang="en">Measured values are labelled “(measured)”; the jars are modelled as see-through reference parts that the design must clear.</span><span lang="zh-Hant">量到的值會標「(measured)」；罐子會被畫成半透明的參考物件，設計必須避開它。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">Point at it</span><span lang="zh-Hant">指著說</span></span>
+      <blockquote><span lang="en">(click the lid edge) Make this edge 1 mm thicker.</span><span lang="zh-Hant">（先點蓋子的邊）把這條邊加厚 1 mm。</span></blockquote>
+      <span class="does"><span lang="en">Your selection and measurements are shared with the agent through the workbench.</span><span lang="zh-Hant">你的選取和量測結果會透過工作台傳給 agent。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">After a test print</span><span lang="zh-Hant">試印之後</span></span>
+      <blockquote><span lang="en">Printed in PETG. The lid is too tight and the hinge pin snapped. Everything else fits.</span><span lang="zh-Hant">用 PETG 印了。蓋子太緊、鉸鏈銷斷了，其他都合。</span></blockquote>
+      <span class="does"><span lang="en">Becomes corrections on the same line, with the material and result in the node note.</span><span lang="zh-Hant">變成同一條線上的修正節點，材料和結果寫在節點說明裡。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">Branch</span><span lang="zh-Hant">開分支</span></span>
+      <blockquote><span lang="en">Go back to the first version and try a snap-fit lid instead of the sliding one. Keep both.</span><span lang="zh-Hant">回到第一版，改試卡扣式的蓋子，不要滑蓋。兩個都留著。</span></blockquote>
+      <span class="does"><span lang="en">A new child of that early node; nothing added later on the other line comes along.</span><span lang="zh-Hant">在那個早期節點上長出新的子節點；另一條線後來加的東西不會跟過來。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">Fix everywhere</span><span lang="zh-Hant">全部一起修</span></span>
+      <blockquote><span lang="en">The screw holes were wrong from the start: they should be 4.5 mm. Fix that node so every later version gets it.</span><span lang="zh-Hant">螺絲孔從一開始就錯了，應該是 4.5 mm。直接改那個節點，讓後面所有版本都套用。</span></blockquote>
+      <span class="does"><span lang="en">Replaces that node in place; every descendant follows and tags ask to be checked again.</span><span lang="zh-Hant">原地置換那個節點；所有後代跟著變，標籤會要求重新檢查。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">Keep and print</span><span lang="zh-Hant">留下並列印</span></span>
+      <blockquote><span lang="en">Tag this as print-2 and export it.</span><span lang="zh-Hant">把這版貼上 print-2 並匯出。</span></blockquote>
+      <span class="does"><span lang="en">Runs every check, records the result on the tag, writes STL and STEP files.</span><span lang="zh-Hant">跑完所有檢查、把結果記在標籤上、輸出 STL 和 STEP。</span></span></div>
+    <div class="prompt"><span class="when"><span lang="en">Explain</span><span lang="zh-Hant">說明</span></span>
+      <blockquote><span lang="en">Walk me through the design tree. Why did we end up with a 110 mm base?</span><span lang="zh-Hant">帶我看一遍設計樹。為什麼底座最後是 110 mm？</span></blockquote>
+      <span class="does"><span lang="en">The agent reads the tree (<code>python -m dtp tree</code>) and answers from your recorded words and notes.</span><span lang="zh-Hant">agent 讀設計樹（<code>python -m dtp tree</code>），用記下的原話和說明回答。</span></span></div>
+  </div>
+  <div class="callout"><p><span lang="en"><strong>Tip.</strong> Ask for one change at a time and look before you say yes. Every “yes” is a node you can come back to, so small steps make a tree you can actually read later.</span><span lang="zh-Hant"><strong>小技巧：</strong>一次只要求一個改動，看過再說好。每個「好」都是一個之後可以回來的節點，步子小，日後的設計樹才讀得懂。</span></p></div>
+</section>
+
+<section id="checks">
+  <p class="kicker"><span lang="en">5 · What “checks pass” means</span><span lang="zh-Hant">5 · 「檢查通過」的意思</span></p>
+  <h2><span lang="en">Checks are a floor, not a test print</span><span lang="zh-Hant">檢查是底線，不是試印</span></h2>
+  <p><span lang="en">Every design is checked for valid solids and for parts that overlap in the displayed layout, plus the checks your agent writes for your requirements (wall thickness, overhang angle, clearances). Passing them does not prove fit, strength or printability. Your agent is told to say what still needs a physical test, and to never loosen a check to make it pass.</span><span lang="zh-Hant">每個設計都會檢查實體是否有效、顯示的配置中零件有沒有互相重疊，加上 agent 依你的需求寫的檢查（牆厚、懸空角度、間隙）。通過不代表一定裝得進、夠強或印得出來。agent 被要求說清楚哪些還需要實際試印，而且絕不為了讓檢查通過而放寬它。</span></p>
+  <p><span lang="en">Real objects you mention (a phone, a jar, a plug) are modelled as see-through <em>reference</em> parts: checked for overlap, never exported for printing.</span><span lang="zh-Hant">你提到的實物（手機、罐子、插頭）會被畫成半透明的<em>參考</em>物件：會檢查是否重疊，但不會被匯出去列印。</span></p>
+</section>
+
+<section id="reference">
+  <p class="kicker"><span lang="en">6 · Reference</span><span lang="zh-Hant">6 · 參考</span></p>
+  <h2><span lang="en">Files and commands</span><span lang="zh-Hant">檔案與指令</span></h2>
+  <table class="ref">
+    <tr><td><code>model.py</code></td><td><span lang="en">The design code: parameters, calculated dimensions, parts, checks.</span><span lang="zh-Hant">設計程式碼：參數、計算尺寸、零件、檢查。</span></td></tr>
+    <tr><td><code>tree/nodes/</code>, <code>tree/tags/</code></td><td><span lang="en">The design tree. One file per node and per tag; committed with git.</span><span lang="zh-Hant">設計樹。每個節點、每個標籤一個檔案，用 git 保存。</span></td></tr>
+    <tr><td><code>AGENTS.md</code></td><td><span lang="en">How your agent works here. Claude Code reads it through <code>CLAUDE.md</code>.</span><span lang="zh-Hant">agent 在這裡的工作方式。Claude Code 透過 <code>CLAUDE.md</code> 讀它。</span></td></tr>
+    <tr><td><code>out/export/</code></td><td><span lang="en">STL and STEP files you asked for.</span><span lang="zh-Hant">你要求匯出的 STL 和 STEP。</span></td></tr>
+  </table>
+  <pre><code>.venv/bin/python -m dtp serve                 # the workbench
+.venv/bin/python -m dtp tree                  # print the design tree
+.venv/bin/python -m dtp check tag:print-2     # build and run the checks
+.venv/bin/python -m dtp export tag:print-2    # STL + STEP into out/export/
+.venv/bin/python -m dtp verify                # re-check every tag after code changes</code></pre>
+  <h3><span lang="en">If something goes wrong</span><span lang="zh-Hant">遇到問題時</span></h3>
+  <table class="ref">
+    <tr><td><span lang="en">Codex says “Couldn't connect”</span><span lang="zh-Hant">Codex 顯示「Couldn't connect」</span></td><td><span lang="en">Its sandbox blocks localhost. Start it with <code>codex -c sandbox_workspace_write.network_access=true</code>, or let it use the <code>python -m dtp</code> commands.</span><span lang="zh-Hant">它的沙盒擋住 localhost。用 <code>codex -c sandbox_workspace_write.network_access=true</code> 啟動，或讓它改用 <code>python -m dtp</code> 指令。</span></td></tr>
+    <tr><td><span lang="en">Red “model.py could not be loaded”</span><span lang="zh-Hant">紅色「model.py could not be loaded」</span></td><td><span lang="en">The panel shows the error. Ask your agent to fix it; the view returns when it loads.</span><span lang="zh-Hant">面板會顯示錯誤。請 agent 修好，載入成功畫面就回來。</span></td></tr>
+    <tr><td><span lang="en">A tag says “check again”</span><span lang="zh-Hant">標籤顯示「check again」</span></td><td><span lang="en">The node or the code changed after the tag was checked. Press “Run checks again” or run <code>python -m dtp verify</code>.</span><span lang="zh-Hant">標籤檢查之後節點或程式碼有改過。按「Run checks again」或執行 <code>python -m dtp verify</code>。</span></td></tr>
+    <tr><td><span lang="en">Port 8765 is busy</span><span lang="zh-Hant">8765 埠被佔用</span></td><td><code>.venv/bin/python -m dtp serve --port 8770</code></td></tr>
+  </table>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <span lang="en">DraftToPart beta · MIT licence · built on build123d, OCCT and three-cad-viewer.</span><span lang="zh-Hant">DraftToPart beta · MIT 授權 · 建立在 build123d、OCCT 與 three-cad-viewer 之上。</span>
+</div></footer>
+
+<script>
+(function () {
+  const saved = localStorage.getItem('dtp-guide-lang');
+  const lang = saved || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
+  function set(next) {
+    document.body.dataset.lang = next;
+    document.documentElement.lang = next === 'zh' ? 'zh-Hant' : 'en';
+    document.querySelectorAll('.lang button').forEach((b) => b.classList.toggle('on', b.dataset.set === next));
+    localStorage.setItem('dtp-guide-lang', next);
+  }
+  document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => set(b.dataset.set)));
+  set(lang);
+})();
+</script>
+</body>
+</html>
