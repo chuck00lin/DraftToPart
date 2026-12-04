@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DraftToPart</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/vendor/three-cad-viewer.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="eyebrow">DraftToPart</span><h1 id="title">Workbench</h1></div>
+    <label class="design-pick"><span>Design</span><select id="designSelect" aria-label="Design"></select></label>
+    <span id="statusPill" class="pill">loading</span>
+    <nav class="links">
+      <a href="/guide/" target="_blank" rel="noopener">Guide</a>
+      <a href="/history" target="_blank" rel="noopener">History</a>
+      <a href="/api/context" target="_blank" rel="noopener" title="What your coding agent reads about your current selection">Agent view</a>
+    </nav>
+  </header>
+
+  <main id="viewport" aria-label="3D view"><div id="cad"></div><p id="viewportMessage" class="viewport-message">Loading the model…</p></main>
+
+  <aside class="rail" aria-label="Inspector">
+    <div id="banners"></div>
+
+    <section id="selectedSection">
+      <h2>Selected</h2>
+      <div id="selected" class="selected"><p class="hint">Click a parameter, a dimension or a part.</p></div>
+    </section>
+
+    <section>
+      <h2>Parameters <small>edit a value to preview it</small></h2>
+      <div id="params" class="rows"></div>
+    </section>
+
+    <section>
+      <h2>Checks <small id="checkSummary"></small></h2>
+      <ul id="checks" class="checks"></ul>
+    </section>
+
+    <details open>
+      <summary><h2>Calculated dimensions</h2></summary>
+      <div id="derived" class="rows"></div>
+    </details>
+
+    <details id="requirementsBlock">
+      <summary><h2>Requirements</h2></summary>
+      <ul id="requirements" class="plain"></ul>
+    </details>
+
+    <details>
+      <summary><h2>Parts</h2></summary>
+      <div id="parts" class="rows"></div>
+    </details>
+
+    <details id="measureBlock">
+      <summary><h2>Measure</h2></summary>
+      <p class="hint">In the 3D view, click faces, edges or corners (use the filter buttons in the viewer toolbar). One pick shows its size; two picks give the exact distance between them.</p>
+      <p id="picked" class="mono small">Nothing picked.</p>
+      <div class="actions"><button id="measureBtn">Measure exactly</button><button id="clearPicks" class="ghost">Clear</button></div>
+      <pre id="measureResult" class="mono small"></pre>
+    </details>
+
+    <details>
+      <summary><h2>Export</h2></summary>
+      <p class="hint">Writes one STL per part and a STEP assembly into the project's <code>out/export/</code> folder.</p>
+      <div class="actions"><button id="exportBtn">Export this design</button></div>
+      <p id="exportResult" class="mono small"></p>
+    </details>
+  </aside>
+</div>
+
+<dialog id="saveDialog">
+  <form id="saveForm" method="dialog">
+    <h3>Save this design</h3>
+    <p class="hint">Saved designs go to <code>designs/&lt;name&gt;.json</code>. Saving never overwrites an existing design.</p>
+    <label>Name <input id="saveName" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,59}" placeholder="taller-box"></label>
+    <label>Label <input id="saveLabel" maxlength="120" placeholder="Taller box for spice jars"></label>
+    <label>Note <textarea id="saveNote" rows="3" maxlength="1000" placeholder="Why this version exists"></textarea></label>
+    <p id="saveError" class="error" role="alert"></p>
+    <div class="actions end"><button type="button" class="ghost" id="saveCancel">Cancel</button><button type="submit" id="saveSubmit">Save</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script src="/vendor/three-cad-viewer.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

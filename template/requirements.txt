@@ -1,0 +1,5 @@
+# Direct dependencies, checked on macOS with Python 3.11.
+build123d==0.13.0
+ocp-tessellate==3.5.1
+numpy==2.4.6
+pytest==9.2.0

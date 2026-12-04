@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design history · DraftToPart</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .history { display: grid; grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: 60px minmax(0, 1fr); height: 100vh; }
+  .list { background: var(--panel); border-right: 1px solid var(--rule); overflow: auto; }
+  .list h2 { padding: 12px 14px 6px; }
+  .item { display: grid; gap: 2px; padding: 8px 14px; border-left: 3px solid transparent; cursor: pointer; border-bottom: 1px solid var(--rule-2); }
+  .item:hover { background: var(--rule-2); }
+  .item.on { background: var(--sel); border-left-color: var(--accent); }
+  .item .meta { font: 11px var(--mono); color: var(--ink-2); display: flex; gap: 8px; flex-wrap: wrap; }
+  .item .ref { border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; }
+  .item .tag { color: var(--ok); }
+  .detail { overflow: auto; padding: 22px 28px; display: grid; gap: 14px; align-content: start; }
+  .detail h1 { white-space: normal; font-size: 21px; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; display: grid; gap: 6px; }
+  .card.request { border-left: 3px solid var(--accent); }
+  .card h3 { margin: 0; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+  .card p { margin: 0; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; font: 12.5px var(--mono); }
+  td { padding: 4px 6px; border-bottom: 1px solid var(--rule-2); }
+  .st { display: inline-block; width: 16px; font-family: var(--mono); }
+  .st.M { color: var(--warn); } .st.A { color: var(--ok); } .st.D { color: var(--bad); }
+  @media (max-width: 800px) { .history { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); height: auto; } }
+</style>
+</head>
+<body>
+<div class="history">
+  <header class="topbar">
+    <div class="brand"><span class="eyebrow">DraftToPart</span><h1 id="project">Design history</h1></div>
+    <span class="pill" id="branch"></span>
+    <nav class="links"><a href="/">Workbench</a><a href="/guide/" target="_blank" rel="noopener">Guide</a></nav>
+  </header>
+  <aside class="list" id="list"><p class="hint" style="padding:14px">Loading…</p></aside>
+  <main class="detail" id="detail"></main>
+</div>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let data = null, current = null;
+  const value = (v) => v === undefined || v === null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+
+  function changesTable(design) {
+    if (!design.length) return '';
+    return '<div class="card"><h3>Parameter changes in designs/</h3>' + design.map((d) =>
+      `<div class="mono small">${esc(d.path)}</div>` + (d.changes.length ? '<table>' + d.changes.map((c) =>
+        `<tr><td>${esc(c.key)}</td><td>${esc(value(c.before))} → ${esc(value(c.after))}</td></tr>`).join('') + '</table>' : '<p class="hint">new or removed file</p>')).join('') + '</div>';
+  }
+  function files(list) {
+    return '<div class="card"><h3>Files</h3>' + (list.length ? list.map((f) => `<div class="mono small"><span class="st ${esc(f.status[0])}">${esc(f.status[0])}</span>${esc(f.path)}</div>`).join('') : '<p class="hint">none</p>') + '</div>';
+  }
+  async function show(sha) {
+    current = sha;
+    document.querySelectorAll('.item').forEach((el) => el.classList.toggle('on', el.dataset.sha === sha));
+    const detail = $('detail');
+    if (sha === 'WORKTREE') {
+      const w = data.worktree;
+      detail.innerHTML = '<h1>Uncommitted changes</h1><p class="hint">Edits not yet committed. Ask your agent to commit them with a Request / Change / Verified message so they appear here as a design step.</p>' + changesTable(w.design) + files(w.files);
+      return;
+    }
+    const commit = data.commits.find((c) => c.sha === sha);
+    const response = await fetch('/api/history/commit?sha=' + sha);
+    const extra = await response.json();
+    const cards = ['Request', 'Change', 'Verified'].filter((k) => commit.sections[k]).map((k) =>
+      `<div class="card ${k === 'Request' ? 'request' : ''}"><h3>${k}</h3><p>${esc(commit.sections[k])}</p></div>`).join('');
+    detail.innerHTML = `<h1>${esc(commit.summary)}</h1><div class="mono small hint">${esc(commit.short)} · ${esc(commit.author)} · ${esc(commit.date.replace('T', ' ').slice(0, 16))}${commit.refs.length ? ' · ' + esc(commit.refs.join(', ')) : ''}</div>` +
+      (cards || `<div class="card"><h3>Message</h3><p>${esc(extra.message)}</p></div>`) + changesTable(extra.design || []) + files(extra.files || []);
+  }
+  async function load() {
+    const response = await fetch('/api/history');
+    data = await response.json();
+    if (!data.enabled) { $('list').innerHTML = `<p class="hint" style="padding:14px">${esc(data.reason)}</p>`; return; }
+    $('branch').textContent = data.branch;
+    const items = [];
+    if (data.worktree.files.length) items.push(`<div class="item" data-sha="WORKTREE"><strong>Uncommitted changes</strong><span class="meta">${data.worktree.files.length} file(s)</span></div>`);
+    for (const c of data.commits) {
+      items.push(`<div class="item" data-sha="${c.sha}"><strong>${esc(c.summary)}</strong><span class="meta"><span>${esc(c.short)}</span><span>${esc(c.date.slice(0, 10))}</span>${c.refs.map((r) => `<span class="ref">${esc(r)}</span>`).join('')}${c.structured ? '<span class="tag">✓ request/change/verified</span>' : ''}</span></div>`);
+    }
+    $('list').innerHTML = '<h2>Steps (newest first)</h2>' + (items.join('') || '<p class="hint" style="padding:14px">No commits yet.</p>');
+    document.querySelectorAll('.item').forEach((el) => el.onclick = () => show(el.dataset.sha));
+    const first = current || (data.worktree.files.length ? 'WORKTREE' : data.commits[0] && data.commits[0].sha);
+    if (first) show(first); else $('detail').innerHTML = '<p class="hint">No design history yet.</p>';
+  }
+  load();
+})();
+</script>
+</body>
+</html>

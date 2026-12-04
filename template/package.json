@@ -1,0 +1,6 @@
+{
+  "name": "draft-to-part-project",
+  "private": true,
+  "description": "Browser CAD viewer used by the DraftToPart workbench",
+  "dependencies": {"three-cad-viewer": "5.0.5"}
+}
