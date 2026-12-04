@@ -76,7 +76,10 @@ in the background yourself.
 2. **New shapes or formulas: edit `model.py`.** The workbench reloads on save.
    Then confirm it loaded: `GET /api/state` returns `model.ok` and an error with
    traceback if not. Run `.venv/bin/python -m dtp check` to build and run every
-   check from the terminal.
+   check from the terminal. Then **look at it**: `.venv/bin/python -m dtp view`
+   writes iso/front/right/top PNGs to `out/views/`; open them and confirm the
+   shape is what you meant before describing it to the user. (Front looks along
+   +Y, right looks along -X, top looks down.)
 3. **Changing values: preview, do not edit defaults.**
    `POST /api/preview` with `{"base": "default", "changes": {"wall": 1.6}, "note": "why"}`.
    The browser switches to your preview automatically and shows the diff. The
@@ -114,7 +117,7 @@ in the background yourself.
 | `GET /api/history` | | git design history |
 
 Without the server, the same operations exist on the command line:
-`python -m dtp check|contract|export [design]` and
+`python -m dtp check|contract|view|export [design]` and
 `python -m dtp preview --base default key=value ... --note "why"`.
 
 ## Honesty rules

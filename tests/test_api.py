@@ -147,3 +147,13 @@ def test_reference_parts_are_checked_but_not_exported(api):
     assert 'jar.stl' not in names and {'box.stl', 'lid.stl', 'with-references.step'} <= names
     too_big = api('/api/preview', dict(changes=dict(inner_length=25.0)))
     assert any(c['id'] == 'no_interference' and not c['passed'] and 'jar' in c['detail'] for c in too_big['checks'])
+
+
+def test_view_renders_pngs(project):
+    from dtp import designs, geometry
+    from dtp.render import render_views
+    model = project.model()
+    evaluation = geometry.evaluate(model, designs.resolve(project, model, 'default')[0])
+    paths = render_views(evaluation, project.out / 'views')
+    assert [p.name for p in paths] == ['iso.png', 'front.png', 'right.png', 'top.png']
+    assert all(p.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n' and p.stat().st_size > 2000 for p in paths)

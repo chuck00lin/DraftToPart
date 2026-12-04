@@ -5,6 +5,7 @@
   python -m dtp contract [design]            print the full design contract as JSON
   python -m dtp preview [--base NAME] key=value ...   preview a change without the server
   python -m dtp export [design]              write STEP + STL files to out/export/
+  python -m dtp view [design]                render iso/front/right/top PNGs to out/views/ to look at
 
 A design is "default" (the defaults in model.py), a saved name from designs/,
 or "candidate:<id>" for a preview.
@@ -28,7 +29,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest='command', required=True)
     serve = sub.add_parser('serve')
     serve.add_argument('--port', type=int, default=8765)
-    for name in ('check', 'contract', 'export'):
+    for name in ('check', 'contract', 'export', 'view'):
         command = sub.add_parser(name)
         command.add_argument('design', nargs='?', default=designs.DEFAULT)
     preview = sub.add_parser('preview')
@@ -64,6 +65,12 @@ def main(argv=None):
     evaluation = geometry.evaluate(model, params)
     if args.command == 'contract':
         print(json.dumps(dict(meta, **evaluation.summary()), indent=2, ensure_ascii=False))
+        return 0
+    if args.command == 'view':
+        from .render import render_views
+        folder = project.out / 'views' / f'{args.design.replace(":", "-")}-{evaluation.revision[:8]}'
+        for path in render_views(evaluation, folder):
+            print(path.relative_to(project.root))
         return 0
     if args.command == 'export':
         folder = project.out / 'export' / f'{args.design.replace(":", "-")}-{evaluation.revision[:8]}'
