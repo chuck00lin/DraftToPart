@@ -143,7 +143,10 @@ in the background yourself.
    get it, `python -m dtp node amend <id> hole_d=3.2` (or `--from` a draft made on
    that node); otherwise save a child node. A genuinely different approach the
    user wants to compare is a **branch**: save it with the earlier node as parent.
-   Ask when it is unclear which one the user means.
+   Ask when it is unclear which one the user means. A measurement that replaces
+   one of your assumptions (the phone is really 165 mm long) is a fact, not a
+   choice: save it in a node before the fork, so every alternative after it
+   shares it and the alternatives differ only in what the user is comparing.
 6. **Status, tags and checks.** Mark nodes `adopted` (default), `draft`
    (not agreed yet), `superseded` (replaced by a later node) or `rejected` (the
    user turned it down; keep it, it is history): `python -m dtp node set <id> --status rejected --note "<their reason>"`.
@@ -182,9 +185,12 @@ A design reference is `node:<id>`, `tag:<name>`, `candidate:<id>` (a draft) or
 - Keep requirements, design choices, calculated values and measurements of real
   objects separate. Never relax a requirement or a check to make it pass; tell the
   user instead.
-- The user's words go in `--request` exactly as they said them. Measurements
-  they gave are labelled "(measured)" in `LABELS`; values you assumed are
-  labelled "(assumed)" and mentioned in the node note until confirmed.
+- The user's words go in `--request` exactly as they said them.
+- Keep track of which values the user measured and which you assumed, and say
+  so in the node note ("phone 165 mm long (measured); cable bend radius 15 mm
+  (assumed)"). Do not put "(measured)" or "(assumed)" in `LABELS`: a label
+  names the parameter in every node, and a value you assumed in one node is
+  often measured in a later one.
 - The tree records what happened. Do not delete or hand-edit nodes to make the
   history look cleaner; mark them `superseded` or `rejected` instead.
 - If you are unsure what the user meant, show a draft and ask before saving a node.

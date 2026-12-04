@@ -127,19 +127,24 @@ codex -c sandbox_workspace_write.network_access=true</code></pre></div></li>
   <h2><span lang="en">A design tree, not a parts tree</span><span lang="zh-Hant">是設計樹，不是零件樹</span></h2>
   <p><span lang="en">Traditional CAD shows a tree of features and parts. DraftToPart shows a tree of <em>design decisions</em>. CAD is treated like programming: <code>model.py</code> is the code, and every design you agree on is a node, a small change on top of the node before it.</span><span lang="zh-Hant">傳統 CAD 顯示的是特徵和零件的樹。DraftToPart 顯示的是<em>設計決策</em>的樹。把 CAD 當成寫程式：<code>model.py</code> 是程式碼，每個你同意的設計都是一個節點，是在前一個節點上的一個小變更。</span></p>
 
-  <svg class="diagram" viewBox="0 0 920 300" role="img" aria-label="A design tree: a root, a first fork, a line of changes, a rejected branch and a tag">
+  <svg class="diagram" viewBox="0 0 920 280" role="img" aria-label="A design tree: a root, a rejected branch, a line of changes, a branch to compare and a tag">
     <g stroke-width="2" fill="none">
-      <line x1="40" y1="40" x2="40" y2="250" stroke="var(--line)"/>
+      <line x1="40" y1="40" x2="40" y2="220" stroke="var(--line)"/>
       <path d="M40 40 L40 55 C40 70 62 70 62 85" stroke="var(--rule)"/>
       <path d="M40 130 L40 145 C40 160 62 160 62 175" stroke="var(--rule)"/>
     </g>
-    <circle cx="40" cy="40" r="6" fill="var(--line)"/><text x="80" y="44">First stand: 65° back, 11 mm cradle</text><text class="mono" x="420" y="44">root · model.py defaults</text>
-    <circle cx="62" cy="85" r="6" fill="var(--bad)"/><text x="80" y="89" style="text-decoration: line-through; fill: var(--ink-2)">Wire frame version</text><text class="mono" x="420" y="89">style "wire" · rejected: too wobbly</text>
-    <circle cx="40" cy="130" r="6" fill="var(--line)"/><text x="80" y="134">Longer base after it tipped over</text><text class="mono" x="420" y="134">base_depth 86 → 110</text>
-    <circle cx="62" cy="175" r="6" fill="var(--ok)"/><text x="80" y="179">Cable out the back</text><text class="mono" x="420" y="179">cable_exit "front" → "back" · a branch to compare</text>
-    <circle cx="40" cy="220" r="6" fill="var(--line)"/><text x="80" y="224">Cradle 40 mm up for a 35 mm plug</text><text class="mono" x="420" y="224">cradle_height 32 → 40</text>
-    <rect x="335" y="211" width="56" height="18" rx="4" fill="none" stroke="var(--accent)"/><text x="343" y="224" style="font: 600 11px var(--mono); fill: var(--accent)">print-2</text>
-    <circle cx="40" cy="250" r="7" fill="var(--panel)" stroke="var(--line)" stroke-width="2.5"/><text x="80" y="254" class="small">← the node you are looking at; its line back to the root is drawn in blue</text>
+    <circle cx="40" cy="40" r="6" fill="var(--line)"/>
+    <text x="80" y="44"><tspan lang="en">First stand: 65° back, 11 mm cradle</tspan><tspan lang="zh-Hant">第一版支架：65° 靠背、11 mm 槽</tspan></text><text x="470" y="44" class="mono"><tspan lang="en">root · model.py defaults</tspan><tspan lang="zh-Hant">根節點 · model.py 預設值</tspan></text>
+    <circle cx="62" cy="85" r="6" fill="var(--bad)"/>
+    <text x="80" y="89" style="fill: var(--ink-2)"><tspan lang="en">Wire frame version</tspan><tspan lang="zh-Hant">線框版</tspan></text><line lang="en" x1="79" y1="85" x2="197" y2="85" stroke="var(--ink-2)" stroke-width="1.2"/><line lang="zh-Hant" x1="79" y1="85" x2="122" y2="85" stroke="var(--ink-2)" stroke-width="1.2"/><text x="470" y="89" class="mono"><tspan lang="en">style "wire" · rejected: too wobbly</tspan><tspan lang="zh-Hant">style "wire" · 否決：太晃</tspan></text>
+    <circle cx="40" cy="130" r="6" fill="var(--line)"/>
+    <text x="80" y="134"><tspan lang="en">Longer base after it tipped over</tspan><tspan lang="zh-Hant">會倒，加長底座</tspan></text><text x="470" y="134" class="mono"><tspan lang="en">base_depth 86 → 110</tspan><tspan lang="zh-Hant">base_depth 86 → 110</tspan></text>
+    <circle cx="62" cy="175" r="6" fill="var(--ok)"/>
+    <text x="80" y="179"><tspan lang="en">Cable out the back</tspan><tspan lang="zh-Hant">纜線改從背面出</tspan></text><text x="470" y="179" class="mono"><tspan lang="en">cable_exit "front" → "back" · a branch to compare</tspan><tspan lang="zh-Hant">cable_exit "front" → "back" · 拿來比較的分支</tspan></text>
+    <circle cx="40" cy="220" r="7" fill="var(--panel)" stroke="var(--line)" stroke-width="2.5"/>
+    <text x="80" y="224"><tspan lang="en">Cradle 40 mm up for a 35 mm plug</tspan><tspan lang="zh-Hant">槽抬高到 40 mm，放得下 35 mm 插頭</tspan></text><text x="470" y="224" class="mono"><tspan lang="en">cradle_height 32 → 40</tspan><tspan lang="zh-Hant">cradle_height 32 → 40</tspan></text>
+    <rect x="395" y="211" width="58" height="18" rx="4" fill="none" stroke="var(--accent)"/><text x="403" y="224" style="font: 600 11px var(--mono); fill: var(--accent)">print-2</text>
+    <text x="30" y="262" class="small"><tspan lang="en">Open circle: the node you are looking at. Its line back to the root is drawn in blue; grey curves are branches.</tspan><tspan lang="zh-Hant">空心圓是你正在看的節點，它一路回到根的線畫成藍色；灰色彎線是分支。</tspan></text>
   </svg>
 
   <div class="concepts">
@@ -187,7 +192,7 @@ codex -c sandbox_workspace_write.network_access=true</code></pre></div></li>
       <span class="does"><span lang="en">The agent writes model.py, checks it, renders it, and saves the first node (the root).</span><span lang="zh-Hant">agent 寫 model.py、檢查、算圖確認，存成第一個節點（根）。</span></span></div>
     <div class="prompt"><span class="when"><span lang="en">Real objects</span><span lang="zh-Hant">實物尺寸</span></span>
       <blockquote><span lang="en">My jars are 45 mm across and 92 mm tall. I measured with calipers. Fit four in a row.</span><span lang="zh-Hant">我的罐子直徑 45、高 92 mm，用游標卡尺量的。一排放四個。</span></blockquote>
-      <span class="does"><span lang="en">Measured values are labelled “(measured)”; the jars are modelled as see-through reference parts that the design must clear.</span><span lang="zh-Hant">量到的值會標「(measured)」；罐子會被畫成半透明的參考物件，設計必須避開它。</span></span></div>
+      <span class="does"><span lang="en">The node records which values you measured and which the agent assumed; the jars are modelled as see-through reference parts that the design must clear.</span><span lang="zh-Hant">節點會記下哪些值是你量的、哪些是 agent 假設的；罐子會被畫成半透明的參考物件，設計必須避開它。</span></span></div>
     <div class="prompt"><span class="when"><span lang="en">Point at it</span><span lang="zh-Hant">指著說</span></span>
       <blockquote><span lang="en">(click the lid edge) Make this edge 1 mm thicker.</span><span lang="zh-Hant">（先點蓋子的邊）把這條邊加厚 1 mm。</span></blockquote>
       <span class="does"><span lang="en">Your selection and measurements are shared with the agent through the workbench.</span><span lang="zh-Hant">你的選取和量測結果會透過工作台傳給 agent。</span></span></div>
