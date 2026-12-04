@@ -42,8 +42,14 @@ def checks(p, d, parts) -> list:                 # optional: design-specific che
 Optional module-level names: `LABELS` (readable names for inputs, derived values
 and parts), `UNITS` (per-name unit; floats default to mm), `CHOICES`,
 `REQUIREMENTS` (list of `dict(id, text, drives=[input names])`), `COLORS`
-(part -> hex color), `TITLE`, and `CHECK_INTERFERENCE = False` if parts are
-meant to overlap.
+(part -> hex color), `TITLE`, `ROLES` and `CHECK_INTERFERENCE = False` if parts
+are meant to overlap.
+
+`ROLES` marks parts that are not printed: `{'phone': 'reference'}` for a real
+object the design must hold or fit (shown see-through, checked for overlap,
+never exported as STL), `'keepout'` for space that must stay clear (a cable
+plug, a finger, a tool). Everything else is `'printed'`. Model the user's real
+objects as reference parts with the measurements they gave you.
 
 Write `derive()` as straight-line `d['name'] = expression` statements (helper
 variables and `if` on inputs are fine). The workbench reads those expressions to

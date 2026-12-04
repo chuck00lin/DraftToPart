@@ -286,7 +286,7 @@ def contract(model, params, derived, metrics=None, checks=None):
                       formula='Every part is rebuilt from all inputs; a part listed downstream may keep the same shape.'))
     for name, metric in (metrics or {}).items():
         nodes.append(dict(id='part.' + name, kind='part', label=model.labels.get(name, name), value=clean(metric),
-                          unit=None, depends_on=['geometry.build'], formula=''))
+                          role=model.role(name), unit=None, depends_on=['geometry.build'], formula=''))
     for check in checks or []:
         nodes.append(dict(id='check.' + check['id'], kind='check', label=check['label'], value=check['passed'],
                           severity=check['severity'], detail=check.get('detail', ''), depends_on=['geometry.build'], formula=''))

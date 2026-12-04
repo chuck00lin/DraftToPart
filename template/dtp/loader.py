@@ -102,7 +102,14 @@ class Model:
         self.requirements = list(getattr(module, 'REQUIREMENTS', []) or [])
         self.colors = dict(getattr(module, 'COLORS', {}) or {})
         self.check_interference = bool(getattr(module, 'CHECK_INTERFERENCE', True))
+        self.roles = {str(k): str(v) for k, v in (getattr(module, 'ROLES', {}) or {}).items()}
+        bad = sorted(set(self.roles.values()) - {'printed', 'reference', 'keepout'})
+        if bad:
+            raise ModelError(f'ROLES values must be printed, reference or keepout (got {bad})')
         self.title = getattr(module, 'TITLE', None) or project.root.name
+
+    def role(self, part):
+        return self.roles.get(part, 'printed')
 
     def derive(self, params):
         if self._derive is None:

@@ -55,7 +55,7 @@ class Evaluation:
         self.parts = {str(name): _as_shape(name, shape) for name, shape in result.items()}
         self.metrics = {}
         for name, shape in self.parts.items():
-            self.metrics[name] = dict(volume=shape.volume, bbox=bbox(shape), solids=len(shape.solids()))
+            self.metrics[name] = dict(volume=shape.volume, bbox=bbox(shape), solids=len(shape.solids()), role=model.role(name))
         self.checks = self._run_checks()
         self.passed = not any(c['severity'] == 'error' and not c['passed'] for c in self.checks)
         self.graph = contract_mod.contract(model, params, self.derived, self.metrics, self.checks)
@@ -69,7 +69,7 @@ class Evaluation:
             found.append(dict(id=f'valid_{name}', label=f'{name}: valid solid with volume', passed=valid, severity='error',
                               detail='' if valid else 'OCCT reports an invalid shape or zero volume', source='framework'))
             count = self.metrics[name]['solids']
-            if count != 1:
+            if count != 1 and self.model.role(name) == 'printed':
                 found.append(dict(id=f'single_{name}', label=f'{name}: one connected solid', passed=False, severity='warning',
                                   detail=f'{count} separate solids; a printed part is usually one piece', source='framework'))
         if self.model.check_interference and len(self.parts) > 1:
@@ -77,11 +77,13 @@ class Evaluation:
             hits = []
             for i, a in enumerate(names):
                 for b in names[i + 1:]:
+                    if self.model.role(a) != 'printed' and self.model.role(b) != 'printed':
+                        continue  # reference objects and keep-out zones may overlap each other
                     if _overlap(self.metrics[a]['bbox'], self.metrics[b]['bbox']):
                         volume = _common_volume(self.parts[a], self.parts[b])
                         if volume > 1e-6:
                             hits.append(f'{a} ∩ {b}: {volume:.3f} mm³')
-            found.append(dict(id='no_interference', label='Parts do not overlap in the displayed layout', passed=not hits,
+            found.append(dict(id='no_interference', label='Parts, reference objects and keep-out zones do not overlap', passed=not hits,
                               severity='error', detail='; '.join(hits), source='framework'))
         try:
             custom = self.model.checks(self.params, self.derived, self.parts) or []
@@ -142,7 +144,8 @@ def scene(evaluation):
                     topology[f'{path}/{kind}/{kind}_{i}'] = cls(wrapped)
             leaves.append(dict(id=path, name=name, type='shapes', subtype='solid',
                                shape={key: value.ravel().tolist() for key, value in mesh.items()},
-                               state=[1, 1], color=colors.get(name, PALETTE[index % len(PALETTE)]), alpha=1.0,
+                               state=[1, 1], color=colors.get(name, '#9aa7b0' if evaluation.model.role(name) != 'printed' else PALETTE[index % len(PALETTE)]),
+                               alpha={'printed': 1.0, 'reference': 0.45, 'keepout': 0.2}[evaluation.model.role(name)],
                                loc=[[0, 0, 0], [0, 0, 0, 1]], renderback=False))
         evaluation.topology = topology
         evaluation.scene = dict(scene_id=evaluation.revision,
@@ -193,19 +196,25 @@ def measure(evaluation, ids):
 
 
 def export(evaluation, folder):
-    """STEP assembly plus one STL per part."""
+    """One STL per printed part, a STEP assembly of the printed parts, and a STEP of everything."""
     from build123d import Compound, export_step, export_stl
     folder.mkdir(parents=True, exist_ok=True)
     written = []
     with CAD_LOCK:
+        printed = {name: shape for name, shape in evaluation.parts.items() if evaluation.model.role(name) == 'printed'}
         for name, shape in evaluation.parts.items():
             shape.label = name
+        for name, shape in printed.items():
             path = folder / f'{name}.stl'
             export_stl(shape, str(path))
             written.append(path)
         path = folder / 'assembly.step'
-        export_step(Compound(children=list(evaluation.parts.values())), str(path))
+        export_step(Compound(children=list(printed.values())), str(path))
         written.append(path)
+        if len(printed) < len(evaluation.parts):
+            path = folder / 'with-references.step'
+            export_step(Compound(children=list(evaluation.parts.values())), str(path))
+            written.append(path)
         (folder / 'design.json').write_text(json.dumps(evaluation.summary(), indent=2, ensure_ascii=False))
         written.append(folder / 'design.json')
     return written

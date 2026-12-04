@@ -133,3 +133,17 @@ def test_history_reads_structured_commits(api):
                     'Taller box\n\nRequest: make it taller\nChange: inner_height 30 -> 40\nVerified: dtp check passes'], check=True)
     commit = api('/api/history')['commits'][0]
     assert commit['structured'] and commit['sections']['Change'] == 'inner_height 30 -> 40'
+
+
+def test_reference_parts_are_checked_but_not_exported(api):
+    model = api.project.model_file.read_text()
+    model = model.replace("return {'box': box, 'lid': lid}",
+                          "jar = Pos(10, 10, p.floor) * Box(30, 30, 25, align=MIN)\n    return {'box': box, 'lid': lid, 'jar': jar}")
+    write_model(api.project, model + "\nROLES = {'jar': 'reference'}\n")
+    design = api('/api/design?design=default')
+    assert design['passed'] and design['metrics']['jar']['role'] == 'reference'
+    exported = api('/api/export', dict(design='default'))
+    names = {path.rsplit('/', 1)[1] for path in exported['files']}
+    assert 'jar.stl' not in names and {'box.stl', 'lid.stl', 'with-references.step'} <= names
+    too_big = api('/api/preview', dict(changes=dict(inner_length=25.0)))
+    assert any(c['id'] == 'no_interference' and not c['passed'] and 'jar' in c['detail'] for c in too_big['checks'])
