@@ -5,6 +5,12 @@ a starting point, not a measurement: when you use one, say so in the node note
 ("M3 clearance hole 3.4 mm (ISO 273 medium)"). Printers differ, so anything that
 must fit something else needs a small test print before the real one.
 
+The printing values below are for FDM (filament) printers. Do not assume the
+person uses one: ask how the part will be made. For a resin printer, a powder
+printer or a printing service, ask for that printer's or service's design
+guidelines instead. How to orient and split the parts for printing is the
+person's choice.
+
 ## Measuring the person's real objects
 
 A wrong size for the phone, the shelf or the screw is the most common reason a
@@ -53,12 +59,12 @@ the person to measure them.
 |---|---|---|
 | Minimum wall | 1.2 mm | three lines of a 0.4 mm nozzle; thinner walls print but are weak |
 | Smallest hole or pin | 2 mm | smaller features lose their shape |
-| Steepest overhang without support | 45° from vertical | the workbench warns about steeper surfaces |
+| Steepest overhang without support | 45° from vertical | steeper surfaces need support material or another print orientation |
 | Holes printed vertically | come out 0.1–0.3 mm smaller than modelled | check with a test print before relying on a fit |
 | Horizontal holes | the top sags | make them a teardrop shape, or print the hole vertical, if the size matters |
 | Bottom edges | chamfer at 45° rather than round | a large rounded bottom edge overhangs; a chamfer prints cleanly |
 
-## Fits between printed parts (per side)
+## Fits between FDM-printed parts (per side)
 
 | Fit | Starting gap | Example |
 |---|---|---|

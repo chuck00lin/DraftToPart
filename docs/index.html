@@ -221,9 +221,6 @@ codex -c sandbox_workspace_write.network_access=true</code></pre></div></li>
     <div class="prompt"><span class="when"><span lang="en">Fix everywhere</span><span lang="zh-Hant">全部一起修</span></span>
       <blockquote><span lang="en">The screw holes were wrong from the start: they should be 4.5 mm. Fix that node so every later version gets it.</span><span lang="zh-Hant">螺絲孔從一開始就錯了，應該是 4.5 mm。直接改那個節點，讓後面所有版本都套用。</span></blockquote>
       <span class="does"><span lang="en">Replaces that node in place; every descendant follows and tags ask to be checked again.</span><span lang="zh-Hant">原地置換那個節點；所有後代跟著變，標籤會要求重新檢查。</span></span></div>
-    <div class="prompt"><span class="when"><span lang="en">Which way up</span><span lang="zh-Hant">怎麼擺著印</span></span>
-      <blockquote><span lang="en">Print the lid upside down, with the flat top on the bed.</span><span lang="zh-Hant">蓋子倒過來印，平的那面貼著列印平台。</span></blockquote>
-      <span class="does"><span lang="en">The agent records which way up that part prints. Surfaces that would sag or need support show as a warning; click it to see them in magenta in the 3D view.</span><span lang="zh-Hant">agent 記下那個零件列印時朝上的方向。會下垂、需要支撐的面會顯示成警告，點一下就會在 3D 畫面用洋紅色標出來。</span></span></div>
     <div class="prompt"><span class="when"><span lang="en">Keep and print</span><span lang="zh-Hant">留下並列印</span></span>
       <blockquote><span lang="en">Tag this as print-2 and export it.</span><span lang="zh-Hant">把這版貼上 print-2 並匯出。</span></blockquote>
       <span class="does"><span lang="en">Runs every check, records the result on the tag, writes STL and STEP files.</span><span lang="zh-Hant">跑完所有檢查、把結果記在標籤上、輸出 STL 和 STEP。</span></span></div>
@@ -237,7 +234,7 @@ codex -c sandbox_workspace_write.network_access=true</code></pre></div></li>
 <section id="checks">
   <p class="kicker"><span lang="en">5 · What “checks pass” means</span><span lang="zh-Hant">5 · 「檢查通過」的意思</span></p>
   <h2><span lang="en">Checks are a floor, not a test print</span><span lang="zh-Hant">檢查是底線，不是試印</span></h2>
-  <p><span lang="en">Every design is checked for valid solids and for parts that overlap in the displayed layout, plus the checks your agent writes for your requirements (wall thickness, clearances). Every printed part also gets an overhang warning: in the way up it will be printed, surfaces that face down more than 45° from vertical will sag or need support. Click the warning to see them in magenta in the 3D view. Passing all of this does not prove fit, strength or printability. Your agent is told to say what still needs a physical test, and to never loosen a check to make it pass.</span><span lang="zh-Hant">每個設計都會檢查實體是否有效、顯示的配置中零件有沒有互相重疊，加上 agent 依你的需求寫的檢查（牆厚、間隙）。每個要印的零件還會檢查懸空：照它列印時的擺法，朝下超過 45 度的面會下垂或需要支撐，會顯示成警告，點一下就會在 3D 畫面用洋紅色標出來。這些都通過，也不代表一定裝得進、夠強或印得出來。agent 被要求說清楚哪些還需要實際試印，而且絕不為了讓檢查通過而放寬它。</span></p>
+  <p><span lang="en">Every design is checked for valid solids and for parts that overlap in the displayed layout, plus the checks your agent writes for your requirements (wall thickness, overhang angle, clearances). Passing them does not prove fit, strength or printability. Your agent is told to say what still needs a physical test, and to never loosen a check to make it pass.</span><span lang="zh-Hant">每個設計都會檢查實體是否有效、顯示的配置中零件有沒有互相重疊，加上 agent 依你的需求寫的檢查（牆厚、懸空角度、間隙）。通過不代表一定裝得進、夠強或印得出來。agent 被要求說清楚哪些還需要實際試印，而且絕不為了讓檢查通過而放寬它。</span></p>
   <p><span lang="en">Real objects you mention (a phone, a jar, a plug) are modelled as see-through <em>reference</em> parts: checked for overlap, never exported for printing.</span><span lang="zh-Hant">你提到的實物（手機、罐子、插頭）會被畫成半透明的<em>參考</em>物件：會檢查是否重疊，但不會被匯出去列印。</span></p>
 </section>
 

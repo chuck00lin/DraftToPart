@@ -15,7 +15,7 @@
     picked: [],
     fingerprint: null,
     lastProposal: undefined,
-    viewer: null, display: null, rendered: false, distanceShown: false, highlightShown: false,
+    viewer: null, display: null, rendered: false, distanceShown: false,
     loading: false,
     dialog: null,            // what the node dialog will do
   };
@@ -89,69 +89,9 @@
       { up: 'Z', ortho: true, collapse: 2, measureTools: false, selectTool: true, externalMeasurementBackend: true });
     S.display.setTool('select', true);
     if (camera) S.viewer.setCameraLocationSettings(camera.position, camera.quaternion, camera.target, camera.zoom, false);
-    S.rendered = true; S.distanceShown = false; S.highlightShown = false; S.picked = [];
+    S.rendered = true; S.distanceShown = false; S.picked = [];
     $('viewportMessage').hidden = true;
     renderPicked();
-  }
-  // Faces a check names (for example the overhangs of a printed part), drawn in magenta on top of
-  // everything, so they show through the part from any camera angle (overhangs are usually on the
-  // underside). Built from the scene's mesh, so it needs no server call.
-  const HIGHLIGHT = '#e6007e';
-  const LIFT_MM = 0.05;
-  function clearHighlight() {
-    if (S.highlightShown && S.viewer) { try { S.viewer.removePart('/model/_highlight'); } catch (_) { /* already gone */ } }
-    S.highlightShown = false;
-  }
-  function highlightFaces(ids) {
-    clearHighlight();
-    if (!ids || !ids.length || !S.scene || !S.rendered) return;
-    const wanted = {};
-    for (const id of ids) {
-      const match = /^\/model\/(.+)\/faces\/faces_(\d+)$/.exec(id);
-      if (match) (wanted[match[1]] = wanted[match[1]] || new Set()).add(Number(match[2]));
-    }
-    const vertices = [], normals = [], triangles = [], perFace = [];
-    for (const leaf of S.scene.shapes.parts) {
-      const faces = wanted[leaf.name];
-      if (!faces || !leaf.shape || !leaf.shape.triangles_per_face) continue;
-      const mesh = leaf.shape;
-      let start = 0;
-      Array.from(mesh.triangles_per_face).forEach((count, face) => {
-        if (faces.has(face)) {
-          for (let k = start * 3; k < (start + count) * 3; k++) {
-            const v = mesh.triangles[k];
-            for (let a = 0; a < 3; a++) {
-              vertices.push(mesh.vertices[v * 3 + a] + mesh.normals[v * 3 + a] * LIFT_MM);
-              normals.push(mesh.normals[v * 3 + a]);
-            }
-            triangles.push(triangles.length);
-          }
-          perFace.push(count);
-        }
-        start += count;
-      });
-    }
-    if (!triangles.length) return;
-    S.viewer.addPart('/model', { name: '_highlight', type: 'shapes', subtype: 'solid', state: [1, 3], color: HIGHLIGHT, alpha: 1,
-      renderback: true, loc: [[0, 0, 0], [0, 0, 0, 1]],
-      shape: { vertices, normals, triangles, edges: [], obj_vertices: [], face_types: perFace.map(() => 0), edge_types: [],
-        triangles_per_face: perFace, segments_per_edge: [] } });
-    S.highlightShown = true;
-    const group = S.viewer.rendered && S.viewer.rendered.nestedGroup.groups['/model/_highlight'];
-    if (group) {
-      group.traverse((object) => {
-        if (!object.material) return;
-        for (const material of [].concat(object.material)) {
-          material.depthTest = false; material.depthWrite = false; material.transparent = true; material.opacity = 0.7;
-        }
-        object.renderOrder = 1000;
-      });
-      S.viewer.update(true);
-    }
-  }
-  function syncHighlight() {
-    const check = S.selected && S.selected.startsWith('check.') && S.data ? S.data.checks.find((c) => 'check.' + c.id === S.selected) : null;
-    try { highlightFaces(check && !check.passed ? check.faces : null); } catch (error) { console.warn('highlight failed', error); }
   }
   function onViewerChange(changes) {
     if (!S.scene) return;
@@ -184,7 +124,6 @@
       if (S.selected && !node(S.selected)) S.selected = null;
       renderScene(scene, keepCamera);
       renderAll();
-      syncHighlight();
       publishContext();
     } catch (error) {
       if (!quiet) toast(error.message);
@@ -458,8 +397,7 @@
     $('checks').replaceChildren(...checks.map((c) => {
       const state = c.passed ? 'pass' : c.severity === 'warning' ? 'warn' : 'fail';
       return el('li', { class: state, onclick: () => select('check.' + c.id) }, el('span', { class: 'mark' }, c.passed ? '✓' : state === 'warn' ? '!' : '✗'),
-        el('span', {}, c.label, c.detail ? el('small', {}, c.detail) : null,
-          !c.passed && c.faces && c.faces.length ? el('small', { class: 'show-faces' }, 'Click to see them in the 3D view.') : null));
+        el('span', {}, c.label, c.detail ? el('small', {}, c.detail) : null));
     }));
   }
   function renderDerived() {
@@ -488,7 +426,6 @@
     if (!fromViewer && id && id.startsWith('part.') && S.viewer) {
       try { S.viewer.setBoundingBox('/model/' + id.slice(5)); } catch (_) { /* viewer may not support highlight for this id */ }
     }
-    syncHighlight();
     publishContext();
   }
   function renderSelected() {
@@ -507,12 +444,7 @@
     const kindLabel = { input: 'Parameter', derived: 'Calculated', part: 'Part', check: 'Check', requirement: 'Requirement', geometry: 'Build' }[n.kind] || n.kind;
     let value = null;
     if (n.kind === 'part' && n.value) value = el('div', { class: 'mono small' }, `size ${size(n.value.bbox).map((v) => fmt(v)).join(' × ')} mm`, el('br'), `volume ${fmt(n.value.volume)} mm³ · ${n.value.solids} solid(s)`);
-    else if (n.kind === 'check') {
-      const check = S.data.checks.find((c) => 'check.' + c.id === n.id);
-      const shown = check && !check.passed && check.faces && check.faces.length;
-      value = el('div', {}, n.value ? '✓ passes' : (n.severity === 'warning' ? '! warning' : '✗ fails'), n.detail ? el('div', { class: 'hint' }, n.detail) : null,
-        shown ? el('div', { class: 'hint shown' }, `The ${check.faces.length === 1 ? 'surface is' : `${check.faces.length} surfaces are`} shown in magenta in the 3D view, through the part.`) : null);
-    }
+    else if (n.kind === 'check') value = el('div', {}, n.value ? '✓ passes' : (n.severity === 'warning' ? '! warning' : '✗ fails'), n.detail ? el('div', { class: 'hint' }, n.detail) : null);
     else if (n.kind !== 'requirement' && n.kind !== 'geometry') value = el('div', { class: 'big' }, fmt(n.value, n.unit));
     const motivated = (S.data.contract.relations || []).filter((r) => r.source === n.id).map((r) => r.target);
     host.replaceChildren(

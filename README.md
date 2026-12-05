@@ -83,10 +83,7 @@ python -m dtp view | check | export tag:print-2
 ## What the checks mean
 
 Every design is checked for valid solids and for parts that overlap, plus the
-checks the agent writes for your requirements. Every printed part also gets an
-overhang warning: in the way up it will be printed (`PRINT_UP` in `model.py`),
-surfaces facing down more than 45° from vertical will sag or need support, and
-clicking the warning shows them in the 3D view. Passing checks is a floor, not a
+checks the agent writes for your requirements. Passing checks is a floor, not a
 test print: it does not prove fit, strength or printability, and the agent is
 instructed to say what still needs a physical test. Real objects you mention (a
 phone, a jar, a plug) are modelled as see-through reference parts that are

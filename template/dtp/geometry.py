@@ -11,7 +11,6 @@ from collections import OrderedDict
 from dataclasses import asdict
 
 from . import contract as contract_mod
-from . import printability
 
 CAD_LOCK = threading.RLock()
 PALETTE = ['#4f7cac', '#e0a458', '#7fb069', '#c96480', '#8e7dbe', '#5fb3b3', '#d17a22', '#9aa7b0']
@@ -86,18 +85,6 @@ class Evaluation:
                             hits.append(f'{a} ∩ {b}: {volume:.3f} mm³')
             found.append(dict(id='no_interference', label='Parts, reference objects and keep-out zones do not overlap', passed=not hits,
                               severity='error', detail='; '.join(hits), source='framework'))
-        for name, shape in self.parts.items():
-            if self.model.role(name) != 'printed':
-                continue
-            try:
-                found.append(printability.check(name, shape, self.model.print_up.get(name, '+Z')))
-            except Exception as error:
-                found.append(dict(id=f'overhang_{name}', label=f'{name}: prints without support', passed=False, severity='warning',
-                                  detail=f'could not analyse the surfaces: {type(error).__name__}: {error}', source='framework'))
-        unknown = sorted(set(self.model.print_up) - set(self.parts))
-        if unknown:
-            found.append(dict(id='print_up_names', label='PRINT_UP names only parts that build() returns', passed=False, severity='warning',
-                              detail=f'not a part: {", ".join(unknown)}', source='framework'))
         try:
             custom = self.model.checks(self.params, self.derived, self.parts) or []
         except Exception as error:

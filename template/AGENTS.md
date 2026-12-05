@@ -69,8 +69,8 @@ def checks(p, d, parts) -> list:                 # optional: design-specific che
 Optional module-level names: `LABELS` (readable names for inputs, derived values
 and parts), `UNITS` (per-name unit; floats default to mm), `CHOICES`,
 `REQUIREMENTS` (list of `dict(id, text, drives=[input names])`), `COLORS`
-(part -> hex color), `TITLE`, `ROLES`, `PRINT_UP` and `CHECK_INTERFERENCE = False`
-if parts are meant to overlap.
+(part -> hex color), `TITLE`, `ROLES` and `CHECK_INTERFERENCE = False` if parts
+are meant to overlap.
 
 `ROLES` marks parts that are not printed: `{'phone': 'reference'}` for a real
 object the design must hold or fit (shown see-through, checked for overlap,
@@ -80,16 +80,6 @@ objects as reference parts with the measurements they gave you. When they have
 not measured something, follow "Measuring the person's real objects" in
 `REFERENCE.md` (ask them to measure, or a photo with a card beside it) instead
 of guessing.
-
-`PRINT_UP` says which way up each printed part goes on the printer:
-`{'lid': '-Z'}` for a lid shown on its box but printed upside down. Values are
-`'+Z'` (the default: printed as shown), `'-Z'`, `'+X'`, `'-X'`, `'+Y'`, `'-Y'`.
-The workbench warns, for every printed part, about surfaces that face down more
-than 45° from vertical in that orientation (they sag or need support) and about
-parts that do not rest on a flat face; the user can click the warning to see
-those surfaces in the 3D view. Choose the orientation with the user, set it, and
-when a warning remains, either change the shape (a 45° chamfer instead of a
-flat ledge, a teardrop hole) or tell the user it will need support material.
 
 Write `derive()` as straight-line `d['name'] = expression` statements (helper
 variables and `if` on inputs are fine). The workbench reads those expressions to
@@ -211,10 +201,8 @@ A design reference is `node:<id>`, `tag:<name>`, `candidate:<id>` (a draft) or
 ## Honesty rules
 
 - Say what a check actually covers. Passing checks means valid solids, no overlap
-  in the displayed layout, no surface steeper than 45° overhang in the chosen
-  print orientation, and whatever `checks()` tests. It does not prove fit,
-  strength or that the part works, and the overhang warning does not slice the
-  part or know which flat spans can be bridged. Say what still needs a physical
+  in the displayed layout, and whatever `checks()` tests. It does not prove fit,
+  strength, printability or that the part works. Say what still needs a physical
   test print, and write it in the node's note.
 - Keep requirements, design choices, calculated values and measurements of real
   objects separate. Never relax a requirement or a check to make it pass; tell the

@@ -1,7 +1,7 @@
 :root {
   --paper: #eef0f2; --panel: #f8f9fa; --raised: #ffffff; --ink: #1b1e24; --ink-2: #5b616c; --rule: #cfd3d9; --rule-2: #e3e6ea;
   --accent: #b5301f; --accent-ink: #ffffff; --ok: #2e7d4f; --bad: #b43d35; --warn: #a86a12; --sel: #fbe9e5;
-  --candidate: #fff4dc; --candidate-rule: #e3b75a; --mark: #c4006b;
+  --candidate: #fff4dc; --candidate-rule: #e3b75a;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans", "PingFang TC", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
@@ -10,7 +10,7 @@
   :root {
     --paper: #14171b; --panel: #1b1f25; --raised: #232830; --ink: #e6e8eb; --ink-2: #9aa1ab; --rule: #2f353e; --rule-2: #262b33;
     --accent: #e2634d; --accent-ink: #14171b; --ok: #5fc48a; --bad: #ef8079; --warn: #e0a94a; --sel: #3a2622;
-    --candidate: #2d2617; --candidate-rule: #8a6a26; --mark: #ff5fb4; color-scheme: dark;
+    --candidate: #2d2617; --candidate-rule: #8a6a26; color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -73,7 +73,6 @@ h2 small { font-weight: 500; letter-spacing: 0; text-transform: none; font-size:
 .checks li.pass .mark { color: var(--ok); }
 .checks li.fail .mark { color: var(--bad); }
 .checks li.warn .mark { color: var(--warn); }
-.checks .show-faces, .hint.shown { color: var(--mark); }
 .checks li small { display: block; color: var(--ink-2); }
 .plain { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .selected { background: var(--raised); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
