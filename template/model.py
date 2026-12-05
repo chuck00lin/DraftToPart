@@ -15,7 +15,8 @@ The workbench reads these names from this file:
                 Design-specific pass/fail checks. Optional.
 
 Optional extras: LABELS (readable names), UNITS (unit per name, default mm),
-REQUIREMENTS (what the design must achieve), COLORS (part colors) and
+REQUIREMENTS (what the design must achieve), COLORS (part colors),
+PRINT_UP (which way up each part is printed, default '+Z': as shown) and
 CHECK_INTERFERENCE (set False if parts are meant to overlap).
 """
 from dataclasses import dataclass
@@ -68,6 +69,10 @@ REQUIREMENTS = [
 ]
 
 COLORS = {'box': '#4f7cac', 'lid': '#e0a458'}
+
+# The lid is shown the way it sits on the box, but printed upside down: plate on
+# the bed, lip pointing up, so nothing overhangs.
+PRINT_UP = {'lid': '-Z'}
 
 
 def derive(p: Params) -> dict:

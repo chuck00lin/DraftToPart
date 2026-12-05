@@ -108,6 +108,11 @@ class Model:
         bad = sorted(set(self.roles.values()) - {'printed', 'reference', 'keepout'})
         if bad:
             raise ModelError(f'ROLES values must be printed, reference or keepout (got {bad})')
+        from .printability import UP
+        self.print_up = {str(k): str(v).upper() for k, v in (getattr(module, 'PRINT_UP', {}) or {}).items()}
+        bad = sorted(set(self.print_up.values()) - set(UP))
+        if bad:
+            raise ModelError(f'PRINT_UP values must be one of {", ".join(UP)} (got {bad})')
         self.title = getattr(module, 'TITLE', None) or project.root.name
 
     def role(self, part):

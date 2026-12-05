@@ -171,7 +171,13 @@ def _run(parser, args, project, model):
         print(f'  {mark}  {check["label"]}' + (f'  ({check["detail"]})' if check['detail'] else ''))
     for note in meta.get('notes', []):
         print(f'  NOTE  {note}')
-    print('All checks passed.' if evaluation.passed else 'Some checks failed.')
+    warnings = sum(1 for c in evaluation.checks if not c['passed'] and c['severity'] != 'error')
+    if not evaluation.passed:
+        print('Some checks failed.')
+    elif warnings:
+        print(f'No check failed; {warnings} warning{"s" if warnings != 1 else ""} above.')
+    else:
+        print('All checks passed.')
     return 0 if evaluation.passed else 1
 
 

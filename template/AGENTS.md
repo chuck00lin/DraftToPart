@@ -41,6 +41,7 @@ git records the code; the tree records the design. Both are committed.
 | `tests/` | you | Acceptance tests for agreed requirements. `tests/test_model.py` builds every node. |
 | `dtp/` | framework | Workbench server, tree, contract, checks, viewer. Do not edit unless the user asks to change the workbench itself. |
 | `out/` | generated | Previews, renders, exports, browser context. Not committed. |
+| `REFERENCE.md` | docs | How to measure the user's real objects, sizes of common objects, starting values for printing, fits and screws. Read it before you assume a size. |
 | `guide/` | docs | The illustrated guide, served at `/guide/`. |
 
 Run Python as `.venv/bin/python` (Windows: `.venv\Scripts\python`) from the project folder.
@@ -68,14 +69,27 @@ def checks(p, d, parts) -> list:                 # optional: design-specific che
 Optional module-level names: `LABELS` (readable names for inputs, derived values
 and parts), `UNITS` (per-name unit; floats default to mm), `CHOICES`,
 `REQUIREMENTS` (list of `dict(id, text, drives=[input names])`), `COLORS`
-(part -> hex color), `TITLE`, `ROLES` and `CHECK_INTERFERENCE = False` if parts
-are meant to overlap.
+(part -> hex color), `TITLE`, `ROLES`, `PRINT_UP` and `CHECK_INTERFERENCE = False`
+if parts are meant to overlap.
 
 `ROLES` marks parts that are not printed: `{'phone': 'reference'}` for a real
 object the design must hold or fit (shown see-through, checked for overlap,
 never exported as STL), `'keepout'` for space that must stay clear (a cable
 plug, a finger, a tool). Everything else is `'printed'`. Model the user's real
-objects as reference parts with the measurements they gave you.
+objects as reference parts with the measurements they gave you. When they have
+not measured something, follow "Measuring the person's real objects" in
+`REFERENCE.md` (ask them to measure, or a photo with a card beside it) instead
+of guessing.
+
+`PRINT_UP` says which way up each printed part goes on the printer:
+`{'lid': '-Z'}` for a lid shown on its box but printed upside down. Values are
+`'+Z'` (the default: printed as shown), `'-Z'`, `'+X'`, `'-X'`, `'+Y'`, `'-Y'`.
+The workbench warns, for every printed part, about surfaces that face down more
+than 45° from vertical in that orientation (they sag or need support) and about
+parts that do not rest on a flat face; the user can click the warning to see
+those surfaces in the 3D view. Choose the orientation with the user, set it, and
+when a warning remains, either change the shape (a 45° chamfer instead of a
+flat ledge, a teardrop hole) or tell the user it will need support material.
 
 Write `derive()` as straight-line `d['name'] = expression` statements (helper
 variables and `if` on inputs are fine). The workbench reads those expressions to
@@ -121,6 +135,23 @@ when you restart it and the user already has the workbench open.
    `.venv/bin/python -m dtp view` writes iso/front/right/top PNGs to `out/views/`;
    open them and confirm the shape is what you meant before describing it.
    (Front looks along +Y, right looks along -X, top looks down.)
+
+   **Have someone else check the shape.** The agent that wrote the code is the
+   worst judge of it: numbers can pass while a feature sits on the wrong side, a
+   hole misses the part or two pieces do not touch. After a change to shapes, if
+   your tool can start a sub-agent with a fresh context (Claude Code can), give
+   it only the user's request, the parameter values, the output of
+   `python -m dtp check` and the four view images, and ask it to compare them
+   feature by feature: count holes and features, check sizes against the
+   request, look closely at joints, and list every difference. Do not give it
+   your reasoning. If you cannot start one, do this check yourself, strictly,
+   and tell the user it was not independent.
+
+   **Stop going round in circles.** If `model.py` will not load, or the shape is
+   still wrong, after three attempts at the same construction, build that
+   feature a different way (other primitives, another order, another workplane)
+   instead of nudging the same numbers. After five attempts, stop and tell the
+   user what is wrong and what you tried.
 3. **New values: preview a draft on a node, do not edit defaults.**
    `POST /api/preview` with `{"base": "node:<id>", "changes": {"wall": 1.6}, "note": "why"}`
    or `python -m dtp preview --base node:<id> wall=1.6 --note "why"`. The browser
@@ -180,16 +211,20 @@ A design reference is `node:<id>`, `tag:<name>`, `candidate:<id>` (a draft) or
 ## Honesty rules
 
 - Say what a check actually covers. Passing checks means valid solids, no overlap
-  in the displayed layout, and whatever `checks()` tests. It does not prove fit,
-  strength, printability or that the part works. Say what still needs a physical
+  in the displayed layout, no surface steeper than 45° overhang in the chosen
+  print orientation, and whatever `checks()` tests. It does not prove fit,
+  strength or that the part works, and the overhang warning does not slice the
+  part or know which flat spans can be bridged. Say what still needs a physical
   test print, and write it in the node's note.
 - Keep requirements, design choices, calculated values and measurements of real
   objects separate. Never relax a requirement or a check to make it pass; tell the
   user instead.
 - The user's words go in `--request` exactly as they said them.
 - Keep track of which values the user measured and which you assumed, and say
-  so in the node note ("phone 165 mm long (measured); cable bend radius 15 mm
-  (assumed)"). Do not put "(measured)" or "(assumed)" in `LABELS`: a label
+  so in the node note ("phone 165 mm long (measured); thickness 9.5 mm (from a
+  photo with a card, medium confidence); cable bend radius 15 mm (assumed)").
+  Before a test print, ask the user to measure the few unmeasured sizes that
+  matter most for fit. Do not put "(measured)" or "(assumed)" in `LABELS`: a label
   names the parameter in every node, and a value you assumed in one node is
   often measured in a later one.
 - The tree records what happened. Do not delete or hand-edit nodes to make the
